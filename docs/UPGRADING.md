@@ -76,9 +76,9 @@ nnoremap <C-s> :w<CR>
 inoremap jk <Esc>
 vnoremap <C-c> y
 panelunmap dock j
-panelmap <physical> dock n godotvim.item.next
-panelmap <physical> <void> <norepeat> panel <M-]> godotvim.focus.cycle_next
-panelmap dock <C-d> godotvim.item.next count=10
+panelmap <physical> dock n godothelix.item.next
+panelmap <physical> <void> <norepeat> panel <M-]> godothelix.focus.cycle_next
+panelmap dock <C-d> godothelix.item.next count=10
 ```
 
 ```toml
@@ -95,11 +95,11 @@ j = { k = "normal_mode" }
 
 [panel.dock]
 j = false
-n = { action = "godotvim.item.next", flags = ["physical"] }
-"C-d" = { action = "godotvim.item.next", params = { count = 10 } }
+n = { action = "godothelix.item.next", flags = ["physical"] }
+"C-d" = { action = "godothelix.item.next", params = { count = 10 } }
 
 [panel.panel]
-"A-]" = { action = "godotvim.focus.cycle_next", flags = ["physical", "void", "norepeat"] }
+"A-]" = { action = "godothelix.focus.cycle_next", flags = ["physical", "void", "norepeat"] }
 ```
 
 - `nnoremap` and `nmap` become `[keys.normal]`, `vnoremap` becomes
@@ -126,7 +126,7 @@ You can delete your `.godot-vimrc` files once you have moved what you need.
 
 ### The project config sandbox
 
-**Security > Project Vimrc** now governs `res://.godot-helix.toml`, with the
+**Security > Project Config** now governs `res://.godot-helix.toml`, with the
 same three values: `Disabled` does not read it; `Sandbox` (the default) loads
 it but drops remaps to `:` command lines and its `[panel]` bindings, since
 those can run the game, reach the shell, or run dock actions such as
@@ -145,7 +145,7 @@ stored values are ignored; you can delete the lines for them from
 Kept, with the same keys and values: Enabled, Log Level, Line Number Mode,
 the cursor settings, Timeoutlen (now only for multi-key panel bindings),
 Config File Path (now naming a TOML file), Passthrough Keys, Back As Escape,
-Shell Execution, File Access Scope, Project Vimrc, and the status bar colours.
+Shell Execution, File Access Scope, Project Config, and the status bar colours.
 The "Visual" colours now colour Select mode, and the "Command" colours colour
 open prompts. Underline Height is kept but has no effect: no mode draws an
 underline cursor.
@@ -167,11 +167,16 @@ the editor closed:
    Plugins. In `project.godot`, `[editor_plugins]` should list only
    `res://addons/godot_helix/plugin.cfg`.
 
-### Names that did not change
+### Settings and names
 
-The Editor Settings section **Plugins > GodotVim** (`plugins/GodotVim/...`)
-and the panel action ids `godotvim.*` keep their names, so your settings and
-panel bindings carry over.
+- **Editor Settings** move from **Plugins > GodotVim** to **Plugins >
+  GodotHelix** on the first start, values included. Project Vimrc is now
+  **Project Config** (`plugins/GodotHelix/security/project_config`), with the
+  same values.
+- **Panel action ids** are `godothelix.*` (for example `godothelix.fs.create`),
+  formerly `godotvim.*`. Write the new names in `[panel]` tables.
+- A project that overrides one of these settings in `[editor_overrides]` must
+  use the new keys.
 
 ## Older GodotVim releases
 
@@ -182,7 +187,7 @@ no longer exists, and have been removed. What still holds from them:
   The library does not reload while the editor runs.
 - **Building from source needs Rust 1.94 or newer.**
 - **A project cannot change the security settings.** Shell Execution, File
-  Access Scope, Project Vimrc and Config File Path always come from your own
+  Access Scope, Project Config and Config File Path always come from your own
   Editor Settings; a project's `[editor_overrides]` entry for one is ignored
   and Output shows a warning.
 - **The completion popup follows Godot.** Enter and Tab accept the

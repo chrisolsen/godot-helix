@@ -190,7 +190,7 @@ mod tests {
         // in two modules, with nothing pinning their agreement. A fourth class
         // added to `Caps::of_control` and not to `dock_kind_of` manufactures a
         // SILENT DEAD KEY: the surface grants VNAV, so the resolver admits
-        // `godotvim.item.next` and `:panelmap` reports it eligible, and then
+        // `godothelix.item.next` and `:panelmap` reports it eligible, and then
         // `handle_navigation` has no signal contract to drive and the body
         // declines. Added to the other table only, the mirror: the widget
         // navigates but no rule can ever reach it.
@@ -210,7 +210,7 @@ mod tests {
     fn the_two_tables_agree_on_which_kind_carries_hierarchy() {
         // The narrower half of the same property. `HIERARCHY` is what makes
         // `h`/`l` live, and it is `Tree` and nothing else on both sides — an
-        // `ItemList` that grew HIERARCHY here would send `godotvim.item.expand`
+        // `ItemList` that grew HIERARCHY here would send `godothelix.item.expand`
         // into `handle_hierarchy` with no tree to expand.
         use crate::navigation::dock::DockKind;
         for names in SHARED_CLASSES {

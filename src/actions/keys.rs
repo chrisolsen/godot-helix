@@ -667,7 +667,7 @@ mod tests {
         // directly rather than as a side effect of some handler's behaviour.
         // A dropped bit silently widens what a sealed surface acts on: drop
         // ALT and `Alt+Esc` in a dock filter box stops breaking the seal, so
-        // it reaches `godotvim.search.accept` instead of the LineEdit.
+        // it reaches `godothelix.search.accept` instead of the LineEdit.
         //
         // SHIFT is deliberately absent. `canonicalize` folds it into the
         // character, so treating it as a command modifier would make `J` in a

@@ -1,0 +1,3 @@
+[keys.normal]
+X = "switch_to_uppercase"
+Y = ":echo trusted"

@@ -57,7 +57,7 @@ pub(crate) static FOREIGN: SurfaceSpec = SurfaceSpec {
 };
 
 pub(crate) const PROVIDER: Provider = Provider {
-    tag: "godotvim.foreign",
+    tag: "godothelix.foreign",
     surfaces: &[&FOREIGN],
     // Verbs stayed in `specs::SHIPPED` when P2 extracted them; see `Provider`.
     actions: &[],

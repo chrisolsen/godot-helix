@@ -313,7 +313,7 @@ pub(super) fn walk_scope<'p>(input: &'p ResolveInput<'_>) -> (&'p [SurfaceId], b
 /// the deepest surface got all three probes before the next surface got any,
 /// so the guess won on a deep surface over the typed key on a shallow one.
 /// Colemak `j` in the FileSystem dock is the case that costs a user data —
-/// probe 3 is `y`, `dock.filesystem y` is `godotvim.fs.yank_path`, and the
+/// probe 3 is `y`, `dock.filesystem y` is `godothelix.fs.yank_path`, and the
 /// most-used navigation key in the keyset silently wrote the clipboard.
 ///
 /// Two passes rather than one loop over `iter()`, because the passes are not
@@ -321,7 +321,7 @@ pub(super) fn walk_scope<'p>(input: &'p ResolveInput<'_>) -> (&'p [SurfaceId], b
 ///
 /// - Pass 1 (probes 1–2) is the user's actual keystroke. A capability MISS
 ///   here is a *declination that still claims the key*: `dock h` is
-///   `godotvim.item.collapse`, an `ItemList` grants no `HIERARCHY`, and the
+///   `godothelix.item.collapse`, an `ItemList` grants no `HIERARCHY`, and the
 ///   design says the key goes inert. Falling through to pass 2 instead
 ///   promotes the positional guess and moves the selection.
 /// - Pass 2 is the guess, offered only where a rule asked for it — and asked
@@ -585,11 +585,11 @@ mod tests {
         let fs = path("dock.filesystem", TREE | Caps::FILEOPS);
         assert_eq!(
             action_of(&run_on(&fs, &[ch('d')], NEVER)),
-            Some("godotvim.fs.delete")
+            Some("godothelix.fs.delete")
         );
         assert_eq!(
             action_of(&run_on(&fs, &[ch('j')], NEVER)),
-            Some("godotvim.item.next")
+            Some("godothelix.item.next")
         );
     }
 
@@ -613,7 +613,7 @@ mod tests {
         let dock = path("dock", TREE);
         assert_eq!(
             action_of(&run_positional(&dock, &[ch('/'), ch('j')], NEVER)),
-            Some("godotvim.dock.search")
+            Some("godothelix.dock.search")
         );
     }
 
@@ -622,7 +622,7 @@ mod tests {
         let dock = path("dock", TREE);
         assert_eq!(
             action_of(&run_on(&dock, &[ch('о'), ch('j')], NEVER)),
-            Some("godotvim.item.next")
+            Some("godothelix.item.next")
         );
     }
 
@@ -634,7 +634,7 @@ mod tests {
         let dock = path("dock", TREE);
         assert_eq!(
             action_of(&run_positional(&dock, &[ch('z'), ch('j')], NEVER)),
-            Some("godotvim.item.next")
+            Some("godothelix.item.next")
         );
         // …while `dock <CR>` does not, so a positional Enter cannot
         // synthesize an activation the user never pressed. A named key never
@@ -664,7 +664,7 @@ mod tests {
             lhs: vec![key],
             target: RuleTarget::Action(
                 specs::registry()
-                    .id_of("godotvim.item.activate")
+                    .id_of("godothelix.item.activate")
                     .expect("shipped verb"),
             ),
             params: Params::new(),
@@ -692,7 +692,7 @@ mod tests {
 
     #[test]
     fn a_surface_with_no_physical_rule_never_sees_the_positional_probe() {
-        // `dock.debugger` binds `y` to `godotvim.debugger.yank_frame` and
+        // `dock.debugger` binds `y` to `godothelix.debugger.yank_frame` and
         // carries no `<physical>` anywhere, so a Dvorak/Colemak `y` position
         // must not reach it — even though its PARENT `dock` is full of
         // `<physical>` rules. Fails under the mutation
@@ -716,7 +716,7 @@ mod tests {
         // Ctrl+hjkl escapes a filter box unconditionally.
         assert_eq!(
             action_of(&run_on(&search, &[ctrl('l')], NEVER)),
-            Some("godotvim.focus.right")
+            Some("godothelix.focus.right")
         );
     }
 
@@ -734,7 +734,7 @@ mod tests {
         }
         assert_eq!(
             action_of(&run_on(&prompt, &[ctrl('k')], NEVER)),
-            Some("godotvim.focus.up")
+            Some("godothelix.focus.up")
         );
     }
 
@@ -750,7 +750,7 @@ mod tests {
         let tree = path("dock", TREE);
         assert_eq!(
             action_of(&run_on(&tree, &[ch('l')], NEVER)),
-            Some("godotvim.item.expand")
+            Some("godothelix.item.expand")
         );
     }
 
@@ -762,7 +762,7 @@ mod tests {
         let docs = path("dock", Caps::VNAV);
         assert_eq!(
             action_of(&run_on(&docs, &[ch('j')], NEVER)),
-            Some("godotvim.item.next")
+            Some("godothelix.item.next")
         );
         // …but Enter has nothing to activate there.
         assert_eq!(
@@ -809,7 +809,7 @@ mod tests {
         // Without a user mapping the panel chord wins.
         assert_eq!(
             action_of(&run_on(&editor, &[ctrl('h')], NEVER)),
-            Some("godotvim.focus.left")
+            Some("godothelix.focus.left")
         );
         // With one, the user's `:map` wins and the key flows to gui_input.
         assert_eq!(
@@ -839,7 +839,7 @@ mod tests {
         let dock = path("dock", TREE);
         assert_eq!(
             action_of(&run_on(&dock, &[ctrl('h')], ALWAYS)),
-            Some("godotvim.focus.left")
+            Some("godothelix.focus.left")
         );
     }
 
@@ -918,7 +918,7 @@ mod tests {
         let dock = path("dock", TREE);
         assert_eq!(
             action_of(&run_positional(&dock, &[ctrl('d'), ctrl('h')], NEVER)),
-            Some("godotvim.focus.left")
+            Some("godothelix.focus.left")
         );
     }
 
@@ -930,7 +930,7 @@ mod tests {
         let editor = path("editor.nav", Caps::empty());
         assert_eq!(
             action_of(&run_on(&editor, &[ctrl('х'), ctrl('h')], NEVER)),
-            Some("godotvim.focus.left")
+            Some("godothelix.focus.left")
         );
     }
 
@@ -1103,10 +1103,10 @@ mod tests {
     #[test]
     fn the_four_panel_chords_resolve_from_every_non_barrier_surface() {
         let wanted = [
-            (ctrl('h'), "godotvim.focus.left"),
-            (ctrl('j'), "godotvim.focus.down"),
-            (ctrl('k'), "godotvim.focus.up"),
-            (ctrl('l'), "godotvim.focus.right"),
+            (ctrl('h'), "godothelix.focus.left"),
+            (ctrl('j'), "godothelix.focus.down"),
+            (ctrl('k'), "godothelix.focus.up"),
+            (ctrl('l'), "godothelix.focus.right"),
         ];
         for leaf in [
             "dock.filesystem",
@@ -1141,7 +1141,7 @@ mod tests {
 
     #[test]
     fn the_filesystem_keyset_needs_fileops() {
-        // Without the grant, `panelmap dock a godotvim.fs.create` on a Scene
+        // Without the grant, `panelmap dock a godothelix.fs.create` on a Scene
         // tree would create files at res:// root.
         let no_grant = SurfacePath {
             caps: TREE,
@@ -1162,7 +1162,7 @@ mod tests {
         let shift_enter = KeyEvent::new(VimKey::Enter, Modifiers::SHIFT);
         assert_eq!(
             action_of(&run_on(&search, &[shift_enter], NEVER)),
-            Some("godotvim.search.accept")
+            Some("godothelix.search.accept")
         );
         let dock = path("dock", TREE);
         assert_eq!(
@@ -1209,7 +1209,7 @@ mod tests {
         // is `panel`'s, and the walk is what reaches it.
         assert_eq!(
             action_of(&run_on(&dock, &[ctrl('j')], NEVER)),
-            Some("godotvim.focus.down")
+            Some("godothelix.focus.down")
         );
     }
 
@@ -1224,15 +1224,15 @@ mod tests {
         // and which therefore only ever lead.
         let dock = path("dock", TREE);
         for (keys, want) in [
-            (vec![ch('j'), ch('/')], "godotvim.item.next"),
-            (vec![ch('ю'), ch('/')], "godotvim.dock.search"),
+            (vec![ch('j'), ch('/')], "godothelix.item.next"),
+            (vec![ch('ю'), ch('/')], "godothelix.dock.search"),
             (
                 vec![named(VimKey::Escape), ch('j')],
-                "godotvim.focus.editor",
+                "godothelix.focus.editor",
             ),
             (
                 vec![named(VimKey::Enter), ch('l')],
-                "godotvim.item.activate",
+                "godothelix.item.activate",
             ),
         ] {
             assert_eq!(
@@ -1250,7 +1250,7 @@ mod tests {
         for key in [VimKey::Enter, VimKey::Escape] {
             assert_eq!(
                 action_of(&run_on(&search, &[named(key)], NEVER)),
-                Some("godotvim.search.accept"),
+                Some("godothelix.search.accept"),
                 "{key:?} must leave the filter box"
             );
         }
@@ -1305,7 +1305,7 @@ mod tests {
         // that is what makes an OS-level remap take effect.
         assert_eq!(
             action_of(&run_on(&dock, &[ctrl('j'), ctrl('l')], NEVER)),
-            Some("godotvim.focus.down")
+            Some("godothelix.focus.down")
         );
     }
 
@@ -1313,7 +1313,7 @@ mod tests {
     fn the_filesystem_keyset_is_five_bare_keys_and_nothing_adjacent() {
         // `fs_action_for` bound exactly a/d/r/y/R and rejected every modifier.
         // Two of the near misses are destructive and neither is hypothetical:
-        // a shifted `D` reaching `godotvim.fs.delete` would delete a file on a
+        // a shifted `D` reaching `godothelix.fs.delete` would delete a file on a
         // keystroke nobody bound, and `Ctrl+d` — half-page-down everywhere
         // else in this plugin — must not reach it either.
         let fs = path("dock.filesystem", TREE | Caps::FILEOPS);
@@ -1334,7 +1334,7 @@ mod tests {
         // …and a non-Latin layout still reaches the keyset by a later probe.
         assert_eq!(
             action_of(&run_on(&fs, &[ch('ф'), ch('a')], NEVER)),
-            Some("godotvim.fs.create")
+            Some("godothelix.fs.create")
         );
     }
 
@@ -1446,13 +1446,13 @@ mod tests {
             // Colemak puts `j` at the QWERTY-`y` position, so the probe list
             // is ['j', 'y'] with 'y' positional. Walked surface-major,
             // `dock.filesystem` got BOTH probes before `dock` got either, so
-            // probe 3 matched `godotvim.fs.yank_path` on the deeper surface —
+            // probe 3 matched `godothelix.fs.yank_path` on the deeper surface —
             // and the most-used key in the dock keyset silently wrote the
             // clipboard instead of moving down, elastically consumed with no
             // fallback. Probe-major is what makes the typed key win.
             assert_eq!(
                 action_of(&resolve_layout(&fs_dock(), GodotKey::J, GodotKey::Y, 'j')),
-                Some("godotvim.item.next")
+                Some("godothelix.item.next")
             );
         }
 
@@ -1465,14 +1465,14 @@ mod tests {
             // for. Depth still decides — pass 2 walks leaf→root too.
             assert_eq!(
                 action_of(&resolve_layout(&fs_dock(), GodotKey::Z, GodotKey::Y, 'z')),
-                Some("godotvim.fs.yank_path")
+                Some("godothelix.fs.yank_path")
             );
         }
 
         #[test]
         fn a_capability_gated_typed_hit_never_promotes_the_positional_guess() {
             // Dvorak puts `h` at the QWERTY-`j` position. `dock h` is
-            // `godotvim.item.collapse`, which needs HIERARCHY; an `ItemList`
+            // `godothelix.item.collapse`, which needs HIERARCHY; an `ItemList`
             // does not grant it, so probe 1 is a capability MISS — and a miss
             // is a declination, not an invitation to guess. Promoting probe 3
             // there moves the selection DOWN in the open-scripts list, the
@@ -1495,7 +1495,7 @@ mod tests {
             };
             assert_eq!(
                 action_of(&resolve_layout(&a_tree, GodotKey::H, GodotKey::J, 'h')),
-                Some("godotvim.item.collapse")
+                Some("godothelix.item.collapse")
             );
         }
 
@@ -1503,7 +1503,7 @@ mod tests {
         /// "fixed".
         ///
         /// With CapsLock on, the `r` key types `R`, so probe 1 is `R` and
-        /// resolves to `godotvim.fs.refresh`; `godotvim.fs.rename` is only
+        /// resolves to `godothelix.fs.refresh`; `godothelix.fs.rename` is only
         /// reachable as the positional guess. That inversion is **intended**
         /// and is not what probe-major changed: probe 1 already won here
         /// before the restructure, because `R` and `r` are both bound on
@@ -1520,12 +1520,12 @@ mod tests {
         fn capslock_r_refreshes_and_that_is_the_documented_answer() {
             assert_eq!(
                 action_of(&resolve_layout(&fs_dock(), GodotKey::R, GodotKey::R, 'R')),
-                Some("godotvim.fs.refresh")
+                Some("godothelix.fs.refresh")
             );
             // Unshifted, CapsLock off: the ordinary case is untouched.
             assert_eq!(
                 action_of(&resolve_layout(&fs_dock(), GodotKey::R, GodotKey::R, 'r')),
-                Some("godotvim.fs.rename")
+                Some("godothelix.fs.rename")
             );
         }
 
@@ -1559,7 +1559,7 @@ mod tests {
             for mode in [Mode::Normal, Mode::Select, Mode::Normal] {
                 assert_eq!(
                     action_of(&resolve_chain(&editor(Some(mode)), &[ctrl('h')], NEVER)),
-                    Some("godotvim.focus.left"),
+                    Some("godothelix.focus.left"),
                     "{mode:?} must navigate"
                 );
             }
@@ -1571,7 +1571,7 @@ mod tests {
             // — the `is_none_or` polarity, seen from the surface side.
             assert_eq!(
                 action_of(&resolve_chain(&editor(None), &[ctrl('h')], NEVER)),
-                Some("godotvim.focus.left")
+                Some("godothelix.focus.left")
             );
         }
 
@@ -1638,11 +1638,11 @@ mod tests {
                 ..Default::default()
             };
             for (key, want) in [
-                ('a', "godotvim.fs.create"),
-                ('d', "godotvim.fs.delete"),
-                ('r', "godotvim.fs.rename"),
-                ('y', "godotvim.fs.yank_path"),
-                ('R', "godotvim.fs.refresh"),
+                ('a', "godothelix.fs.create"),
+                ('d', "godothelix.fs.delete"),
+                ('r', "godothelix.fs.rename"),
+                ('y', "godothelix.fs.yank_path"),
+                ('R', "godothelix.fs.refresh"),
             ] {
                 assert_eq!(
                     action_of(&resolve_chain(&fs, &[ch(key)], NEVER)),
@@ -1653,7 +1653,7 @@ mod tests {
             // …while the generic dock keyset still falls through to `dock`.
             assert_eq!(
                 action_of(&resolve_chain(&fs, &[ch('j')], NEVER)),
-                Some("godotvim.item.next")
+                Some("godothelix.item.next")
             );
         }
 
@@ -1700,7 +1700,7 @@ mod tests {
             for chain in [&list, &a_tree] {
                 assert_eq!(
                     action_of(&resolve_chain(chain, &[ch('j')], NEVER)),
-                    Some("godotvim.item.next")
+                    Some("godothelix.item.next")
                 );
             }
         }
@@ -1801,7 +1801,7 @@ mod tests {
             };
             assert_eq!(
                 action_of(&resolve_chain(&button, &[ctrl('l')], NEVER)),
-                Some("godotvim.focus.right")
+                Some("godothelix.focus.right")
             );
             assert_eq!(
                 stop_of(&resolve_chain(&button, &[ch('j')], NEVER)),

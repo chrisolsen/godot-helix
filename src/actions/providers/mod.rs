@@ -1064,7 +1064,7 @@ mod tests {
     fn fileops_is_granted_by_exactly_one_surface() {
         // The loose end `Caps::of_control` structurally cannot close: no
         // widget class implies FILEOPS, so if the surface did not grant it,
-        // nothing would, and every `godotvim.fs.*` binding would be dead.
+        // nothing would, and every `godothelix.fs.*` binding would be dead.
         let forest = forest();
         for case in golden() {
             let path = forest.classify(&case.chain).expect("total");
@@ -1323,16 +1323,16 @@ mod tests {
             assert_eq!(
                 PROVIDERS.iter().map(|p| p.tag).collect::<Vec<_>>(),
                 vec![
-                    "godotvim.editor",
-                    "godotvim.completion",
-                    "godotvim.prompt",
-                    "godotvim.searchbox",
-                    "godotvim.filesystem",
-                    "godotvim.debugger",
-                    "godotvim.dock",
-                    "godotvim.foreign",
-                    "godotvim.unknown",
-                    "godotvim.panel",
+                    "godothelix.editor",
+                    "godothelix.completion",
+                    "godothelix.prompt",
+                    "godothelix.searchbox",
+                    "godothelix.filesystem",
+                    "godothelix.debugger",
+                    "godothelix.dock",
+                    "godothelix.foreign",
+                    "godothelix.unknown",
+                    "godothelix.panel",
                 ]
             );
             assert_eq!(surfaces().iter().map(|s| s.id).collect::<Vec<_>>(), SHIPPED);
@@ -1565,7 +1565,7 @@ mod tests {
             assert_eq!(wrong.ids, vec!["dock", "panel"]);
             assert!(
                 !wrong.caps.contains(Caps::FILEOPS),
-                "every godotvim.fs.* binding would be capability-gated out"
+                "every godothelix.fs.* binding would be capability-gated out"
             );
             // And the audit catches it without needing a fixture at all.
             assert!(broken.audit().iter().any(|e| e.contains("dock.filesystem")));

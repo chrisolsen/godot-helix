@@ -132,7 +132,7 @@ pub(crate) struct SettingsSnapshot {
 
     // ── 1-byte aligned (bool + small enums) ─────────────────────────────
     pub(crate) enabled: bool,
-    /// `plugins/GodotVim/input/back_as_escape`, read on Android only.
+    /// `plugins/GodotHelix/input/back_as_escape`, read on Android only.
     pub(crate) back_as_escape: bool,
     pub(crate) log_level: crate::logging::LogLevel,
     pub(crate) line_number_mode: LineNumberMode,

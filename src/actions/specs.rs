@@ -63,7 +63,7 @@ fn hierarchy(cx: &mut ActionCtx<'_>, action: HierarchyAction) -> Outcome {
 // ── Item navigation ──────────────────────────────────────────────────────
 
 pub(crate) static ITEM_NEXT: ActionSpec = ActionSpec {
-    id: "godotvim.item.next",
+    id: "godothelix.item.next",
     desc: "Move to the next item",
     // VNAV, not "has a list": Tree, ItemList AND RichTextLabel all answer to
     // j/k today, and the docs panel scrolls rather than selecting.
@@ -74,7 +74,7 @@ pub(crate) static ITEM_NEXT: ActionSpec = ActionSpec {
 };
 
 pub(crate) static ITEM_PREV: ActionSpec = ActionSpec {
-    id: "godotvim.item.prev",
+    id: "godothelix.item.prev",
     desc: "Move to the previous item",
     requires: Caps::VNAV,
     host_invocable: false,
@@ -83,7 +83,7 @@ pub(crate) static ITEM_PREV: ActionSpec = ActionSpec {
 };
 
 pub(crate) static ITEM_COLLAPSE: ActionSpec = ActionSpec {
-    id: "godotvim.item.collapse",
+    id: "godothelix.item.collapse",
     desc: "Collapse the current item",
     // The capability gate that replaces `matches!(dock_kind, DockKind::Tree)`.
     // An ItemList does not offer HIERARCHY, so this is skipped there without
@@ -95,7 +95,7 @@ pub(crate) static ITEM_COLLAPSE: ActionSpec = ActionSpec {
 };
 
 pub(crate) static ITEM_EXPAND: ActionSpec = ActionSpec {
-    id: "godotvim.item.expand",
+    id: "godothelix.item.expand",
     desc: "Expand the current item",
     requires: Caps::HIERARCHY,
     host_invocable: false,
@@ -104,7 +104,7 @@ pub(crate) static ITEM_EXPAND: ActionSpec = ActionSpec {
 };
 
 pub(crate) static ITEM_ACTIVATE: ActionSpec = ActionSpec {
-    id: "godotvim.item.activate",
+    id: "godothelix.item.activate",
     desc: "Open or activate the current item",
     requires: Caps::ACTIVATE,
     host_invocable: false,
@@ -141,7 +141,7 @@ pub(crate) static ITEM_ACTIVATE: ActionSpec = ActionSpec {
 /// Directional cross-panel movement.
 ///
 /// The `Declined` on a miss is not busywork even though every shipped binding
-/// for it is `Void`: a user who writes `panelmap panel <M-h> godotvim.focus.left`
+/// for it is `Void`: a user who writes `panelmap panel <M-h> godothelix.focus.left`
 /// gets an elastic rule, and then "no panel that way" must leave the chord to
 /// Godot rather than swallowing it.
 fn focus_dir(cx: &mut ActionCtx<'_>, direction: WindowNavDirection) -> Outcome {
@@ -177,7 +177,7 @@ fn focus_cycle(cx: &mut ActionCtx<'_>, action: crate::navigation::WindowNavActio
 }
 
 pub(crate) static FOCUS_LEFT: ActionSpec = ActionSpec {
-    id: "godotvim.focus.left",
+    id: "godothelix.focus.left",
     desc: "Move focus to the panel on the left",
     requires: Caps::empty(),
     host_invocable: true,
@@ -186,7 +186,7 @@ pub(crate) static FOCUS_LEFT: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FOCUS_RIGHT: ActionSpec = ActionSpec {
-    id: "godotvim.focus.right",
+    id: "godothelix.focus.right",
     desc: "Move focus to the panel on the right",
     requires: Caps::empty(),
     host_invocable: true,
@@ -195,7 +195,7 @@ pub(crate) static FOCUS_RIGHT: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FOCUS_UP: ActionSpec = ActionSpec {
-    id: "godotvim.focus.up",
+    id: "godothelix.focus.up",
     desc: "Move focus to the panel above",
     requires: Caps::empty(),
     host_invocable: true,
@@ -204,7 +204,7 @@ pub(crate) static FOCUS_UP: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FOCUS_DOWN: ActionSpec = ActionSpec {
-    id: "godotvim.focus.down",
+    id: "godothelix.focus.down",
     desc: "Move focus to the panel below",
     requires: Caps::empty(),
     host_invocable: true,
@@ -213,7 +213,7 @@ pub(crate) static FOCUS_DOWN: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FOCUS_CYCLE_NEXT: ActionSpec = ActionSpec {
-    id: "godotvim.focus.cycle_next",
+    id: "godothelix.focus.cycle_next",
     desc: "Cycle focus to the next panel",
     requires: Caps::empty(),
     host_invocable: true,
@@ -222,7 +222,7 @@ pub(crate) static FOCUS_CYCLE_NEXT: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FOCUS_CYCLE_PREV: ActionSpec = ActionSpec {
-    id: "godotvim.focus.cycle_prev",
+    id: "godothelix.focus.cycle_prev",
     desc: "Cycle focus to the previous panel",
     requires: Caps::empty(),
     host_invocable: true,
@@ -231,7 +231,7 @@ pub(crate) static FOCUS_CYCLE_PREV: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FOCUS_EDITOR: ActionSpec = ActionSpec {
-    id: "godotvim.focus.editor",
+    id: "godothelix.focus.editor",
     desc: "Return focus to the script editor",
     requires: Caps::empty(),
     host_invocable: true,
@@ -245,7 +245,7 @@ pub(crate) static FOCUS_EDITOR: ActionSpec = ActionSpec {
 // ── Dock filter box ──────────────────────────────────────────────────────
 
 pub(crate) static DOCK_SEARCH: ActionSpec = ActionSpec {
-    id: "godotvim.dock.search",
+    id: "godothelix.dock.search",
     desc: "Focus the dock's filter box",
     // No capability: the depth-20 sibling DFS runs once per `/` press and
     // declines when it finds nothing, which is a better gate than any bit —
@@ -262,7 +262,7 @@ pub(crate) static DOCK_SEARCH: ActionSpec = ActionSpec {
 };
 
 pub(crate) static SEARCH_ACCEPT: ActionSpec = ActionSpec {
-    id: "godotvim.search.accept",
+    id: "godothelix.search.accept",
     desc: "Leave the filter box, keeping the filter",
     requires: Caps::TEXTENTRY,
     host_invocable: false,
@@ -278,7 +278,7 @@ pub(crate) static SEARCH_ACCEPT: ActionSpec = ActionSpec {
 // ── FileSystem operations ────────────────────────────────────────────────
 //
 // `host_invocable` because each can locate its own target, so `:action
-// godotvim.fs.create` works from the editor as well as from the dock.
+// godothelix.fs.create` works from the editor as well as from the dock.
 //
 // Only `create` needs `&mut FileSystemExplorer` — it owns the prompt — and
 // only the key transports lend one (`ActionCtx::with_fs`). The other four are
@@ -303,7 +303,7 @@ fn dock_target(
 }
 
 pub(crate) static FS_CREATE: ActionSpec = ActionSpec {
-    id: "godotvim.fs.create",
+    id: "godothelix.fs.create",
     desc: "Create a file or folder",
     requires: Caps::FILEOPS,
     host_invocable: true,
@@ -316,7 +316,7 @@ pub(crate) static FS_CREATE: ActionSpec = ActionSpec {
             // The host transport lends no explorer. Decline loudly rather
             // than half-running: `begin_create` without the prompt would
             // report success and show nothing.
-            log::warn!("godotvim.fs.create: no FileSystem explorer on this transport");
+            log::warn!("godothelix.fs.create: no FileSystem explorer on this transport");
             return Outcome::Declined;
         };
         fs.begin_create(&target, kind)
@@ -324,7 +324,7 @@ pub(crate) static FS_CREATE: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FS_DELETE: ActionSpec = ActionSpec {
-    id: "godotvim.fs.delete",
+    id: "godothelix.fs.delete",
     desc: "Delete the selected path",
     requires: Caps::FILEOPS,
     host_invocable: true,
@@ -333,7 +333,7 @@ pub(crate) static FS_DELETE: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FS_RENAME: ActionSpec = ActionSpec {
-    id: "godotvim.fs.rename",
+    id: "godothelix.fs.rename",
     desc: "Rename the selected path",
     requires: Caps::FILEOPS,
     host_invocable: true,
@@ -342,7 +342,7 @@ pub(crate) static FS_RENAME: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FS_YANK_PATH: ActionSpec = ActionSpec {
-    id: "godotvim.fs.yank_path",
+    id: "godothelix.fs.yank_path",
     desc: "Copy the selected path to the clipboard",
     requires: Caps::FILEOPS,
     host_invocable: true,
@@ -356,7 +356,7 @@ pub(crate) static FS_YANK_PATH: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FS_REFRESH: ActionSpec = ActionSpec {
-    id: "godotvim.fs.refresh",
+    id: "godothelix.fs.refresh",
     desc: "Rescan the filesystem",
     requires: Caps::FILEOPS,
     host_invocable: true,
@@ -722,7 +722,7 @@ mod tests {
     #[test]
     fn an_id_carries_itself_as_a_pseudo_key() {
         let r = registry();
-        let id = r.id_of("godotvim.focus.left").unwrap();
+        let id = r.id_of("godothelix.focus.left").unwrap();
         assert_eq!(id.as_key().key(), crate::keys::Key::Action(id.0));
     }
 
@@ -732,7 +732,7 @@ mod tests {
         // here: it declines rather than consuming the key.
         let mut effects = Vec::new();
         let r = registry();
-        let id = r.id_of("godotvim.item.activate").unwrap();
+        let id = r.id_of("godothelix.item.activate").unwrap();
         let mut cx = ActionCtx::recording(&mut effects);
         assert_eq!(r.run(id, &mut cx), Outcome::Declined);
         assert!(effects.is_empty());
@@ -764,7 +764,7 @@ mod tests {
     #[test]
     fn run_does_not_consult_requires() {
         // The rule the design states three times: Caps gates BINDINGS, never
-        // invocation. `:action godotvim.fs.refresh` from the command line has
+        // invocation. `:action godothelix.fs.refresh` from the command line has
         // no keystroke, no surface and no sampled widget, so it arrives with
         // no capabilities — and must still reach its body.
         let mut r = ActionRegistry::new();
@@ -781,7 +781,7 @@ mod tests {
     #[test]
     fn hierarchy_actions_require_hierarchy() {
         let r = registry();
-        for name in ["godotvim.item.collapse", "godotvim.item.expand"] {
+        for name in ["godothelix.item.collapse", "godothelix.item.expand"] {
             let id = r.id_of(name).unwrap();
             assert_eq!(r.get(id).unwrap().requires, Caps::HIERARCHY, "{name}");
             let item_list = Caps::VNAV | Caps::ACTIVATE;
@@ -801,7 +801,7 @@ mod tests {
         // THE regression the vocabulary exists to prevent: j/k work on
         // RichTextLabel today — the docs panel and the Output log scroll.
         let r = registry();
-        for name in ["godotvim.item.next", "godotvim.item.prev"] {
+        for name in ["godothelix.item.next", "godothelix.item.prev"] {
             let id = r.id_of(name).unwrap();
             assert_eq!(r.get(id).unwrap().requires, Caps::VNAV, "{name}");
             for class in ["Tree", "ItemList", "RichTextLabel"] {
@@ -816,7 +816,7 @@ mod tests {
     #[test]
     fn activation_requires_activation() {
         let r = registry();
-        let id = r.id_of("godotvim.item.activate").unwrap();
+        let id = r.id_of("godothelix.item.activate").unwrap();
         assert_eq!(r.get(id).unwrap().requires, Caps::ACTIVATE);
         assert!(!r.caps_allow(id, Caps::of_control(|c| c == "RichTextLabel")));
         assert!(r.caps_allow(id, Caps::of_control(|c| c == "Tree")));
@@ -826,13 +826,13 @@ mod tests {
     fn focus_movement_requires_no_capability() {
         let r = registry();
         for name in [
-            "godotvim.focus.left",
-            "godotvim.focus.right",
-            "godotvim.focus.up",
-            "godotvim.focus.down",
-            "godotvim.focus.cycle_next",
-            "godotvim.focus.cycle_prev",
-            "godotvim.focus.editor",
+            "godothelix.focus.left",
+            "godothelix.focus.right",
+            "godothelix.focus.up",
+            "godothelix.focus.down",
+            "godothelix.focus.cycle_next",
+            "godothelix.focus.cycle_prev",
+            "godothelix.focus.editor",
         ] {
             let id = r.id_of(name).unwrap();
             assert_eq!(r.get(id).unwrap().requires, Caps::empty(), "{name}");
@@ -844,11 +844,11 @@ mod tests {
     fn filesystem_actions_require_fileops() {
         let r = registry();
         for name in [
-            "godotvim.fs.create",
-            "godotvim.fs.delete",
-            "godotvim.fs.rename",
-            "godotvim.fs.yank_path",
-            "godotvim.fs.refresh",
+            "godothelix.fs.create",
+            "godothelix.fs.delete",
+            "godothelix.fs.rename",
+            "godothelix.fs.yank_path",
+            "godothelix.fs.refresh",
         ] {
             let id = r.id_of(name).unwrap();
             assert_eq!(r.get(id).unwrap().requires, Caps::FILEOPS, "{name}");
@@ -885,21 +885,21 @@ mod tests {
         let mut effects = Vec::new();
         let r = registry();
         for name in [
-            "godotvim.focus.left",
-            "godotvim.focus.right",
-            "godotvim.focus.up",
-            "godotvim.focus.down",
-            "godotvim.focus.cycle_next",
-            "godotvim.focus.cycle_prev",
-            "godotvim.dock.search",
-            "godotvim.search.accept",
-            "godotvim.fs.create",
-            "godotvim.fs.yank_path",
-            "godotvim.item.next",
-            "godotvim.item.prev",
-            "godotvim.item.collapse",
-            "godotvim.item.expand",
-            "godotvim.item.activate",
+            "godothelix.focus.left",
+            "godothelix.focus.right",
+            "godothelix.focus.up",
+            "godothelix.focus.down",
+            "godothelix.focus.cycle_next",
+            "godothelix.focus.cycle_prev",
+            "godothelix.dock.search",
+            "godothelix.search.accept",
+            "godothelix.fs.create",
+            "godothelix.fs.yank_path",
+            "godothelix.item.next",
+            "godothelix.item.prev",
+            "godothelix.item.collapse",
+            "godothelix.item.expand",
+            "godothelix.item.activate",
         ] {
             let id = r.id_of(name).unwrap();
             let mut cx = ActionCtx::recording(&mut effects);
@@ -924,63 +924,63 @@ mod tests {
     ///
     /// Exhaustive rather than a spot check, and that is the whole point: the
     /// four-name version of this test left ~15 of ~29 specs unpinned, so
-    /// flipping `godotvim.focus.editor`'s `host_invocable` to `false` passed
-    /// the suite while `:action godotvim.focus.editor` started failing loudly
+    /// flipping `godothelix.focus.editor`'s `host_invocable` to `false` passed
+    /// the suite while `:action godothelix.focus.editor` started failing loudly
     /// for a user. It is a hand-written table rather than a derived one for
     /// the same reason `PROVIDERS` is an array: a new verb must arrive with a
     /// *decision*, and a decision nobody wrote down is not one.
     ///
     /// The rule: `true` iff the body can locate its own target. `Caps` says
-    /// nothing about it — `godotvim.dock.search` requires no capability and is
+    /// nothing about it — `godothelix.dock.search` requires no capability and is
     /// still `false`, because it needs a focused control to run the sibling
     /// DFS from.
     const HOST_INVOCABLE: &[(&str, bool)] = &[
         // Item navigation — every one needs a focused control.
-        ("godotvim.item.next", false),
-        ("godotvim.item.prev", false),
-        ("godotvim.item.collapse", false),
-        ("godotvim.item.expand", false),
-        ("godotvim.item.activate", false),
+        ("godothelix.item.next", false),
+        ("godothelix.item.prev", false),
+        ("godothelix.item.collapse", false),
+        ("godothelix.item.expand", false),
+        ("godothelix.item.activate", false),
         // Cross-panel focus — `handle_window_nav` walks from the target, and
         // `focus.editor` locates the script editor with no target at all.
-        ("godotvim.focus.left", true),
-        ("godotvim.focus.right", true),
-        ("godotvim.focus.up", true),
-        ("godotvim.focus.down", true),
-        ("godotvim.focus.cycle_next", true),
-        ("godotvim.focus.cycle_prev", true),
-        ("godotvim.focus.editor", true),
+        ("godothelix.focus.left", true),
+        ("godothelix.focus.right", true),
+        ("godothelix.focus.up", true),
+        ("godothelix.focus.down", true),
+        ("godothelix.focus.cycle_next", true),
+        ("godothelix.focus.cycle_prev", true),
+        ("godothelix.focus.editor", true),
         // Filter box — both need the focused control they operate on.
-        ("godotvim.dock.search", false),
-        ("godotvim.search.accept", false),
+        ("godothelix.dock.search", false),
+        ("godothelix.search.accept", false),
         // FileSystem — each reaches `EditorInterface::singleton()` or the
-        // dock's own selection, so `:action godotvim.fs.refresh` works from
+        // dock's own selection, so `:action godothelix.fs.refresh` works from
         // the editor. `create` is the boundary case: it needs a target for
         // the directory but declines rather than half-running without one.
-        ("godotvim.fs.create", true),
-        ("godotvim.fs.delete", true),
-        ("godotvim.fs.rename", true),
-        ("godotvim.fs.yank_path", true),
-        ("godotvim.fs.refresh", true),
+        ("godothelix.fs.create", true),
+        ("godothelix.fs.delete", true),
+        ("godothelix.fs.rename", true),
+        ("godothelix.fs.yank_path", true),
+        ("godothelix.fs.refresh", true),
         // Completion — meaningless without the popup, which only the
         // `gui_input` transport lends.
-        ("godotvim.completion.trigger", false),
-        ("godotvim.completion.next", false),
-        ("godotvim.completion.prev", false),
-        ("godotvim.completion.confirm", false),
-        ("godotvim.completion.dismiss", false),
-        ("godotvim.completion.navigate", false),
+        ("godothelix.completion.trigger", false),
+        ("godothelix.completion.next", false),
+        ("godothelix.completion.prev", false),
+        ("godothelix.completion.confirm", false),
+        ("godothelix.completion.dismiss", false),
+        ("godothelix.completion.navigate", false),
         // Debugger — meaningless without a focused debugger tree.
-        ("godotvim.debugger.frame_next", false),
-        ("godotvim.debugger.frame_prev", false),
-        ("godotvim.debugger.frame_last", false),
-        ("godotvim.debugger.yank_frame", false),
+        ("godothelix.debugger.frame_next", false),
+        ("godothelix.debugger.frame_prev", false),
+        ("godothelix.debugger.frame_last", false),
+        ("godothelix.debugger.yank_frame", false),
     ];
 
     #[test]
     fn only_self_locating_actions_are_host_invocable() {
-        // `:action godotvim.fs.create` works from anywhere because the FS
-        // actions can find their own target. `godotvim.item.next` cannot —
+        // `:action godothelix.fs.create` works from anywhere because the FS
+        // actions can find their own target. `godothelix.item.next` cannot —
         // it needs a focused control — so a host request must fail loudly
         // rather than decline invisibly.
         let r = registry();
@@ -1020,7 +1020,7 @@ mod tests {
         let provider_verbs = crate::actions::providers::actions();
         assert_eq!(r.iter().count(), SHIPPED.len() + provider_verbs.len());
         let names: Vec<&str> = r.iter().map(|(_, s)| s.id).collect();
-        assert!(names.contains(&"godotvim.fs.refresh"));
+        assert!(names.contains(&"godothelix.fs.refresh"));
         // The union, asserted from the other side: a provider verb that never
         // reaches the registry is a shipped default that cannot load.
         for spec in provider_verbs {
@@ -1074,12 +1074,12 @@ mod tests {
         // reporting, not a silent no-op.
         let r = registry();
         for (name, want) in [
-            ("godotvim.fs.create", true),
-            ("godotvim.fs.refresh", true),
-            ("godotvim.focus.left", true),
-            ("godotvim.item.next", false),
-            ("godotvim.item.activate", false),
-            ("godotvim.dock.search", false),
+            ("godothelix.fs.create", true),
+            ("godothelix.fs.refresh", true),
+            ("godothelix.focus.left", true),
+            ("godothelix.item.next", false),
+            ("godothelix.item.activate", false),
+            ("godothelix.dock.search", false),
         ] {
             let spec = r.get(r.id_of(name).unwrap()).unwrap();
             assert_eq!(spec.host_invocable, want, "{name}");
@@ -1088,7 +1088,7 @@ mod tests {
 
     #[test]
     fn host_invocation_ignores_capabilities_entirely() {
-        // `:action godotvim.fs.refresh` from the command line arrives with no
+        // `:action godothelix.fs.refresh` from the command line arrives with no
         // capabilities at all. If the host path gated on them it would
         // decline everything — which is exactly what host_invocable exists to
         // prevent. Proven against a probe spec so no shipped body is involved.

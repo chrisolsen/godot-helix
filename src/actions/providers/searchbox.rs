@@ -42,19 +42,19 @@ pub(crate) static SEARCHBOX: SurfaceSpec = SurfaceSpec {
 /// shift** (`dock.rs`), while a dock rejects every modifier including
 /// shift (`dock.rs`). A global "named key with SHIFT cleared" probe
 /// could not express that difference — it would newly fire
-/// `godotvim.item.activate` on Shift+Enter in every dock.
+/// `godothelix.item.activate` on Shift+Enter in every dock.
 ///
 /// Both keys reach the same verb because both do the same thing today: Escape
 /// does **not** clear the filter, it leaves the box with the text intact.
 /// Neither takes `<physical>`: a named key never receives a positional probe,
 /// so the flag would be inert.
 const DEFAULTS: &str = "\
-panelmap <shift> searchbox <CR> godotvim.search.accept
-panelmap <shift> searchbox <Esc> godotvim.search.accept
+panelmap <shift> searchbox <CR> godothelix.search.accept
+panelmap <shift> searchbox <Esc> godothelix.search.accept
 ";
 
 pub(crate) const PROVIDER: Provider = Provider {
-    tag: "godotvim.searchbox",
+    tag: "godothelix.searchbox",
     surfaces: &[&SEARCHBOX],
     // Verbs stayed in `specs::SHIPPED` when P2 extracted them; see `Provider`.
     actions: &[],

@@ -1,6 +1,6 @@
 //! Named actions: identity and parameters.
 //!
-//! Every shell-side verb gets a stable dotted name (`godotvim.item.next`) and
+//! Every shell-side verb gets a stable dotted name (`godothelix.item.next`) and
 //! an interned id. Naming is what dissolves the asymmetry the design set out
 //! to fix: inside the editor `<C-w>h` already had a name and was therefore
 //! remappable, while the identical action from a dock was an anonymous match
@@ -191,8 +191,8 @@ pub(crate) struct ActionSpec {
     /// names the verb directly, so there is no candidate list to rank.
     pub(crate) requires: Caps,
     /// False ⇒ a host request fails loudly ("requires panel focus") rather
-    /// than declining invisibly. `godotvim.fs.*` can locate their own target
-    /// and are true; `godotvim.item.*` need a focused control and are false.
+    /// than declining invisibly. `godothelix.fs.*` can locate their own target
+    /// and are true; `godothelix.item.*` need a focused control and are false.
     pub(crate) host_invocable: bool,
     /// The consumption policy a rule gets when it names this verb and
     /// declares no flag of its own. `None` means `Elastic`; `<void>` on the
@@ -220,7 +220,7 @@ impl std::fmt::Debug for ActionSpec {
 /// A trait rather than a concrete struct for one reason that decides it: the
 /// only real implementation holds a `Gd<CodeEdit>` and
 /// `&mut Gd<CodeEdit>`, and neither can exist under `cargo test` in a
-/// `cdylib`. Behind this seam the `godotvim.completion.*` bodies are pure
+/// `cdylib`. Behind this seam the `godothelix.completion.*` bodies are pure
 /// decision logic over one boolean and two integers, so the trichotomy they
 /// produce — consume / hand to the control / let the engine have it — is
 /// table-tested headlessly, which is the same trick `FocusChain` plays for the
@@ -592,7 +592,7 @@ impl ActionRegistry {
     /// **Deliberately does not consult `requires`.** `Caps` gates *bindings*,
     /// never invocation: the resolver filters candidates during the forest
     /// walk, so by the time an action runs the decision is made. That rule is
-    /// what keeps `:action godotvim.fs.refresh` working from the command
+    /// what keeps `:action godothelix.fs.refresh` working from the command
     /// line, where there is no keystroke, no surface and no sampled widget to
     /// derive capabilities from. Actions that genuinely need a widget
     /// re-assert it in their own body.
@@ -705,9 +705,9 @@ mod tests {
     #[test]
     fn well_formed_ids_are_accepted() {
         for name in [
-            "godotvim.focus.left",
-            "godotvim.fs.create",
-            "godotvim.item.next",
+            "godothelix.focus.left",
+            "godothelix.fs.create",
+            "godothelix.item.next",
             "a.b",
             "plugin.some_action",
         ] {
@@ -719,7 +719,7 @@ mod tests {
     fn ids_without_a_dot_are_rejected() {
         // The host bridge splits its namespace from Godot's shortcut paths on
         // the dot, so a bare name would be ambiguous.
-        for name in ["", "focus", "godotvim"] {
+        for name in ["", "focus", "godothelix"] {
             assert!(!is_valid_action_id(name), "{name} should be invalid");
         }
     }
@@ -729,12 +729,16 @@ mod tests {
         // `filesystem_dock/delete` is a Godot editor-shortcut path, not an
         // action id; accepting it would make the two namespaces collide.
         assert!(!is_valid_action_id("filesystem_dock/delete"));
-        assert!(!is_valid_action_id("godotvim.fs/create"));
+        assert!(!is_valid_action_id("godothelix.fs/create"));
     }
 
     #[test]
     fn ids_with_exotic_characters_are_rejected() {
-        for name in ["godotvim.fs create", "godotvim.fs-create", "godotvim.fs!"] {
+        for name in [
+            "godothelix.fs create",
+            "godothelix.fs-create",
+            "godothelix.fs!",
+        ] {
             assert!(!is_valid_action_id(name), "{name} should be invalid");
         }
     }
@@ -744,38 +748,38 @@ mod tests {
     #[test]
     fn interning_is_idempotent() {
         let mut names = ActionNames::new();
-        let a = names.intern("godotvim.focus.left");
-        let b = names.intern("godotvim.focus.left");
+        let a = names.intern("godothelix.focus.left");
+        let b = names.intern("godothelix.focus.left");
         assert_eq!(a, b, "the same name must always yield the same id");
     }
 
     #[test]
     fn distinct_names_get_distinct_ids() {
         let mut names = ActionNames::new();
-        let a = names.intern("godotvim.focus.left");
-        let b = names.intern("godotvim.focus.right");
+        let a = names.intern("godothelix.focus.left");
+        let b = names.intern("godothelix.focus.right");
         assert_ne!(a, b);
     }
 
     #[test]
     fn interning_round_trips_both_ways() {
         let mut names = ActionNames::new();
-        let id = names.intern("godotvim.fs.create");
-        assert_eq!(names.name_of(id), Some("godotvim.fs.create"));
-        assert_eq!(names.id_of("godotvim.fs.create"), Some(id));
+        let id = names.intern("godothelix.fs.create");
+        assert_eq!(names.name_of(id), Some("godothelix.fs.create"));
+        assert_eq!(names.id_of("godothelix.fs.create"), Some(id));
     }
 
     #[test]
     fn an_unregistered_name_has_no_id() {
         let names = ActionNames::new();
-        assert_eq!(names.id_of("godotvim.nope"), None);
+        assert_eq!(names.id_of("godothelix.nope"), None);
         assert_eq!(names.name_of(ActionId(0)), None);
     }
 
     #[test]
     fn an_id_becomes_a_pseudo_key_carrying_itself() {
         // This is what lets an action be a mapping right-hand side:
-        // `nnoremap <leader>ff <Action>(godotvim.fs.create)`.
+        // `nnoremap <leader>ff <Action>(godothelix.fs.create)`.
         let id = ActionId(42);
         assert_eq!(id.as_key().key(), crate::keys::Key::Action(42));
     }

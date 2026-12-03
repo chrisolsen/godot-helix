@@ -1,4 +1,4 @@
-//! Settings reader — reads all GodotVim settings from `EditorSettings` into a
+//! Settings reader — reads all GodotHelix settings from `EditorSettings` into a
 //! typed Rust snapshot, with fallback to defaults on missing or wrong-type values.
 
 use godot::classes::EditorSettings;
@@ -11,7 +11,7 @@ use super::{
     SettingsSnapshot, ShellExecution, StatusBarColors,
 };
 
-/// Read all GodotVim settings from `EditorSettings` into a typed [`SettingsSnapshot`].
+/// Read all GodotHelix settings from `EditorSettings` into a typed [`SettingsSnapshot`].
 ///
 /// Every field is read independently with its own fallback, so a single
 /// corrupt or missing key never poisons the rest of the snapshot. This is

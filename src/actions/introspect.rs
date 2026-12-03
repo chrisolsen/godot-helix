@@ -391,7 +391,7 @@ fn explain_on_path(
         // The other half of the same honesty. A `<physical>` rule whose LHS is
         // a single character is reachable from whichever key sits at that
         // character's US-QWERTY position — on Dvorak the QWERTY-J position
-        // emits `c`, so `c` in the FileSystem dock is `godotvim.fs.delete`'s
+        // emits `c`, so `c` in the FileSystem dock is `godothelix.fs.delete`'s
         // neighbour, and a user asking about `c` needs to see that. Named keys
         // are excluded because their position does not move between layouts.
         //
@@ -616,7 +616,7 @@ mod tests {
         // still be honest about a rule that reached the index some other way.
         let reg = registry();
         let targets = [
-            RuleTarget::Action(reg.id_of("godotvim.item.next").expect("shipped verb")),
+            RuleTarget::Action(reg.id_of("godothelix.item.next").expect("shipped verb")),
             RuleTarget::Native,
             RuleTarget::Shortcut("filesystem_dock/rename".into()),
         ];
@@ -676,40 +676,40 @@ mod tests {
 editor.nav  (no bindings)
 editor.insert  (barrier — takes no bindings)
 editor.completion  (overlay: while the script editor is in an insert-like mode, seal: Open)
-  panelmap editor.completion <C-n> godotvim.completion.next    [godotvim.completion]
-  panelmap editor.completion <C-p> godotvim.completion.prev    [godotvim.completion]
-  panelmap editor.completion <C-y> godotvim.completion.confirm    [godotvim.completion]
-  panelmap editor.completion <C-e> godotvim.completion.dismiss    [godotvim.completion]
+  panelmap editor.completion <C-n> godothelix.completion.next    [godothelix.completion]
+  panelmap editor.completion <C-p> godothelix.completion.prev    [godothelix.completion]
+  panelmap editor.completion <C-y> godothelix.completion.confirm    [godothelix.completion]
+  panelmap editor.completion <C-e> godothelix.completion.dismiss    [godothelix.completion]
 prompt  (no bindings)
 searchbox  (parent: panel, seal: Sealed)
-  panelmap <shift> searchbox <CR> godotvim.search.accept    [godotvim.searchbox]
-  panelmap <shift> searchbox <Esc> godotvim.search.accept    [godotvim.searchbox]
+  panelmap <shift> searchbox <CR> godothelix.search.accept    [godothelix.searchbox]
+  panelmap <shift> searchbox <Esc> godothelix.search.accept    [godothelix.searchbox]
 dock.filesystem  (parent: dock, seal: Open)
-  panelmap <physical> dock.filesystem a godotvim.fs.create    [godotvim.filesystem]
-  panelmap <physical> dock.filesystem d godotvim.fs.delete    [godotvim.filesystem]
-  panelmap <physical> dock.filesystem r godotvim.fs.rename    [godotvim.filesystem]
-  panelmap <physical> dock.filesystem y godotvim.fs.yank_path    [godotvim.filesystem]
-  panelmap <physical> dock.filesystem R godotvim.fs.refresh    [godotvim.filesystem]
+  panelmap <physical> dock.filesystem a godothelix.fs.create    [godothelix.filesystem]
+  panelmap <physical> dock.filesystem d godothelix.fs.delete    [godothelix.filesystem]
+  panelmap <physical> dock.filesystem r godothelix.fs.rename    [godothelix.filesystem]
+  panelmap <physical> dock.filesystem y godothelix.fs.yank_path    [godothelix.filesystem]
+  panelmap <physical> dock.filesystem R godothelix.fs.refresh    [godothelix.filesystem]
 dock.debugger  (parent: dock, seal: Open)
-  panelmap dock.debugger J godotvim.debugger.frame_next    [godotvim.debugger]
-  panelmap dock.debugger K godotvim.debugger.frame_prev    [godotvim.debugger]
-  panelmap dock.debugger G godotvim.debugger.frame_last    [godotvim.debugger]
-  panelmap dock.debugger y godotvim.debugger.yank_frame    [godotvim.debugger]
+  panelmap dock.debugger J godothelix.debugger.frame_next    [godothelix.debugger]
+  panelmap dock.debugger K godothelix.debugger.frame_prev    [godothelix.debugger]
+  panelmap dock.debugger G godothelix.debugger.frame_last    [godothelix.debugger]
+  panelmap dock.debugger y godothelix.debugger.yank_frame    [godothelix.debugger]
 dock  (parent: panel, seal: Open)
-  panelmap <physical> dock h godotvim.item.collapse    [godotvim.dock]
-  panelmap <physical> dock j godotvim.item.next    [godotvim.dock]
-  panelmap <physical> dock k godotvim.item.prev    [godotvim.dock]
-  panelmap <physical> dock l godotvim.item.expand    [godotvim.dock]
-  panelmap <physical> dock / godotvim.dock.search    [godotvim.dock]
-  panelmap dock <CR> godotvim.item.activate    [godotvim.dock]
-  panelmap dock <Esc> godotvim.focus.editor    [godotvim.dock]
+  panelmap <physical> dock h godothelix.item.collapse    [godothelix.dock]
+  panelmap <physical> dock j godothelix.item.next    [godothelix.dock]
+  panelmap <physical> dock k godothelix.item.prev    [godothelix.dock]
+  panelmap <physical> dock l godothelix.item.expand    [godothelix.dock]
+  panelmap <physical> dock / godothelix.dock.search    [godothelix.dock]
+  panelmap dock <CR> godothelix.item.activate    [godothelix.dock]
+  panelmap dock <Esc> godothelix.focus.editor    [godothelix.dock]
 foreign  (barrier — takes no bindings)
 unknown  (no bindings)
 panel  (parent: -, seal: Open)
-  panelmap <physical> <void> <norepeat> panel <C-h> godotvim.focus.left    [godotvim.panel]
-  panelmap <physical> <void> <norepeat> panel <C-j> godotvim.focus.down    [godotvim.panel]
-  panelmap <physical> <void> <norepeat> panel <C-k> godotvim.focus.up    [godotvim.panel]
-  panelmap <physical> <void> <norepeat> panel <C-l> godotvim.focus.right    [godotvim.panel]
+  panelmap <physical> <void> <norepeat> panel <C-h> godothelix.focus.left    [godothelix.panel]
+  panelmap <physical> <void> <norepeat> panel <C-j> godothelix.focus.down    [godothelix.panel]
+  panelmap <physical> <void> <norepeat> panel <C-k> godothelix.focus.up    [godothelix.panel]
+  panelmap <physical> <void> <norepeat> panel <C-l> godothelix.focus.right    [godothelix.panel]
 --- 26 binding(s) ---
 ";
         assert_eq!(report, expected);
@@ -739,7 +739,7 @@ panel  (parent: -, seal: Open)
             "{report}"
         );
         assert!(
-            report.contains("runs: godotvim.fs.delete on 'dock.filesystem'"),
+            report.contains("runs: godothelix.fs.delete on 'dock.filesystem'"),
             "{report}"
         );
         assert!(report.contains("elastic"), "{report}");
@@ -753,7 +753,7 @@ panel  (parent: -, seal: Open)
             "{report}"
         );
         assert!(
-            report.contains("runs: godotvim.item.next on 'dock'"),
+            report.contains("runs: godothelix.item.next on 'dock'"),
             "{report}"
         );
     }
@@ -809,7 +809,7 @@ panel  (parent: -, seal: Open)
         // …and the same surface passes a chord straight through to `panel`.
         let chord = explain("<C-l>", &chain, NEVER);
         assert!(
-            chord.contains("runs: godotvim.focus.right on 'panel'"),
+            chord.contains("runs: godothelix.focus.right on 'panel'"),
             "{chord}"
         );
     }
@@ -861,7 +861,7 @@ panel  (parent: -, seal: Open)
     fn the_report_names_the_physical_rules_that_could_shadow_a_key() {
         // The half a caveat alone cannot give: WHICH other key lands here. On
         // Dvorak the QWERTY-D position emits `e`, so `e` in the FileSystem
-        // dock is `godotvim.fs.delete` — and `:panelmap e` would otherwise say
+        // dock is `godothelix.fs.delete` — and `:panelmap e` would otherwise say
         // "no surface on the stack binds this key".
         let report = explain("j", &fs_chain(), NEVER);
         assert!(
@@ -872,17 +872,20 @@ panel  (parent: -, seal: Open)
             "{report}"
         );
         for rule in [
-            "a -> godotvim.fs.create",
-            "d -> godotvim.fs.delete",
-            "r -> godotvim.fs.rename",
-            "y -> godotvim.fs.yank_path",
-            "R -> godotvim.fs.refresh",
+            "a -> godothelix.fs.create",
+            "d -> godothelix.fs.delete",
+            "r -> godothelix.fs.rename",
+            "y -> godothelix.fs.yank_path",
+            "R -> godothelix.fs.refresh",
         ] {
             assert!(report.contains(rule), "{rule} missing from: {report}");
         }
         // …and the parent's own physical rules, which are equally reachable.
-        assert!(report.contains("j -> godotvim.item.next"), "{report}");
-        assert!(report.contains("<C-h> -> godotvim.focus.left"), "{report}");
+        assert!(report.contains("j -> godothelix.item.next"), "{report}");
+        assert!(
+            report.contains("<C-h> -> godothelix.focus.left"),
+            "{report}"
+        );
     }
 
     #[test]
@@ -927,7 +930,7 @@ panel  (parent: -, seal: Open)
         // against a rule that carries `<physical>` AND a named LHS, because no
         // SHIPPED rule is both — which is exactly why dropping the `Char(_)`
         // arm survived until this test existed.
-        let index = index_with("panelmap <physical> dock <Tab> godotvim.item.activate");
+        let index = index_with("panelmap <physical> dock <Tab> godothelix.item.activate");
         let report = explain_with(&index, "j", &fs_chain(), NEVER);
         let shadows = shadow_lines(&report);
         assert!(!shadows.is_empty(), "{report}");
@@ -936,7 +939,7 @@ panel  (parent: -, seal: Open)
             "a named key has no layout-dependent position:\n{shadows}"
         );
         // …while the physical single-Char rules on the same surface still are.
-        assert!(shadows.contains("j -> godotvim.item.next"), "{shadows}");
+        assert!(shadows.contains("j -> godothelix.item.next"), "{shadows}");
     }
 
     #[test]
@@ -946,12 +949,12 @@ panel  (parent: -, seal: Open)
         // typed, so claiming otherwise would send a Colemak user hunting for a
         // conflict that does not exist. No shipped rule on this path is a
         // single Char without `<physical>`, so the flag check was unpinned.
-        let index = index_with("panelmap dock q godotvim.item.activate");
+        let index = index_with("panelmap dock q godothelix.item.activate");
         let report = explain_with(&index, "j", &fs_chain(), NEVER);
         let shadows = shadow_lines(&report);
         assert!(!shadows.is_empty(), "{report}");
         assert!(
-            !shadows.contains("q -> godotvim.item.activate"),
+            !shadows.contains("q -> godothelix.item.activate"),
             "a rule without <physical> is not positionally reachable:\n{shadows}"
         );
     }
@@ -1018,7 +1021,10 @@ panel  (parent: -, seal: Open)
     fn a_named_key_round_trips_through_the_explainer() {
         let chain = fs_chain();
         let report = explain("<CR>", &chain, NEVER);
-        assert!(report.contains("runs: godotvim.item.activate"), "{report}");
+        assert!(
+            report.contains("runs: godothelix.item.activate"),
+            "{report}"
+        );
     }
 
     // ── The counterfactual overlay ───────────────────────────────────
@@ -1031,11 +1037,11 @@ panel  (parent: -, seal: Open)
         assert!(report.contains("editor.completion"), "{report}");
         assert!(report.contains("caps: Caps(POPUP)"), "{report}");
         assert!(
-            report.contains("eligible (godotvim.completion.confirm)"),
+            report.contains("eligible (godothelix.completion.confirm)"),
             "{report}"
         );
         assert!(
-            report.contains("runs: godotvim.completion.confirm on 'editor.completion'"),
+            report.contains("runs: godothelix.completion.confirm on 'editor.completion'"),
             "{report}"
         );
         assert!(report.contains("elastic"), "{report}");
@@ -1065,7 +1071,7 @@ panel  (parent: -, seal: Open)
         crate::actions::bind::apply_text(
             &mut index,
             &reg,
-            "panelmap editor.completion <C-j> godotvim.completion.navigate",
+            "panelmap editor.completion <C-j> godothelix.completion.navigate",
             &crate::keys::MappingOwner::User,
             "test",
             crate::actions::bind::Provenance::User,
@@ -1115,8 +1121,8 @@ panel  (parent: -, seal: Open)
         crate::actions::bind::apply_text(
             &mut index,
             &reg,
-            "panelmap dock q godotvim.item.activate\n\
-             panelmap dock w godotvim.item.nextt",
+            "panelmap dock q godothelix.item.activate\n\
+             panelmap dock w godothelix.item.nextt",
             &MappingOwner::User,
             "user://godot-helix.toml",
             crate::actions::bind::Provenance::User,
@@ -1130,11 +1136,14 @@ panel  (parent: -, seal: Open)
             "the listing must announce the rejects:\n{report}"
         );
         assert!(
-            report.contains("user://godot-helix.toml:2: no action named 'godotvim.item.nextt'"),
+            report.contains("user://godot-helix.toml:2: no action named 'godothelix.item.nextt'"),
             "the diagnostic must name the file, the line and the cause:\n{report}"
         );
         // …and the good line is still there, unaffected.
-        assert!(report.contains("dock q godotvim.item.activate"), "{report}");
+        assert!(
+            report.contains("dock q godothelix.item.activate"),
+            "{report}"
+        );
     }
 
     #[test]
@@ -1151,7 +1160,7 @@ panel  (parent: -, seal: Open)
         // can never fire.
         let reg = registry();
         let report = list_report(&builtin_index(&reg), &reg, &[]);
-        assert!(report.contains("dock.filesystem R godotvim.fs.refresh"));
+        assert!(report.contains("dock.filesystem R godothelix.fs.refresh"));
         assert!(!report.contains("<S-r>"));
         assert!(!report.contains("<S-R>"));
     }
@@ -1184,8 +1193,8 @@ panel  (parent: -, seal: Open)
         // sequences it is waiting for.
         let reg = registry();
         let index = index_with(
-            "panelmap dock gg godotvim.item.prev\n\
-             panelmap dock gj godotvim.item.next",
+            "panelmap dock gg godothelix.item.prev\n\
+             panelmap dock gj godothelix.item.next",
         );
         let report = list_report(&index, &reg, &[]);
         assert!(
@@ -1210,9 +1219,9 @@ panel  (parent: -, seal: Open)
     fn the_explainer_names_a_reservation_before_the_single_key_rule() {
         // `d` is bound on `dock.filesystem` AND reserved there by `dd`. The
         // report must say the reservation wins, or the user reads "runs
-        // godotvim.fs.delete" and cannot explain why a single `d` waits.
+        // godothelix.fs.delete" and cannot explain why a single `d` waits.
         let reg = registry();
-        let index = index_with("panelmap dock.filesystem dd godotvim.fs.delete");
+        let index = index_with("panelmap dock.filesystem dd godothelix.fs.delete");
         let chain = fs_chain();
         let path = providers::forest().classify(&chain).expect("total probe");
         let report = explain_report("d", &chain, &path, None, &index, &reg, NEVER);

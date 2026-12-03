@@ -40,8 +40,8 @@
 ## or `false` to remove a shipped binding.
 
 # [panel."dock.filesystem"]
-# a = "godotvim.fs.create"
-# "C-r" = { action = "godotvim.fs.rename", flags = ["norepeat"] }
+# a = "godothelix.fs.create"
+# "C-r" = { action = "godothelix.fs.rename", flags = ["norepeat"] }
 
 # [panel.panel]
 # "C-h" = false

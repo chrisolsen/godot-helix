@@ -44,7 +44,7 @@ pub(crate) static PROMPT: SurfaceSpec = SurfaceSpec {
 };
 
 pub(crate) const PROVIDER: Provider = Provider {
-    tag: "godotvim.prompt",
+    tag: "godothelix.prompt",
     surfaces: &[&PROMPT],
     // Verbs stayed in `specs::SHIPPED` when P2 extracted them; see `Provider`.
     actions: &[],

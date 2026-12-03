@@ -553,11 +553,11 @@ impl HelixController {
                 port.request_code_completion(true);
             }
             HostAction::Window(window) => match window {
-                WindowAction::Left => self.run_registry_action("godotvim.focus.left"),
-                WindowAction::Right => self.run_registry_action("godotvim.focus.right"),
-                WindowAction::Up => self.run_registry_action("godotvim.focus.up"),
-                WindowAction::Down => self.run_registry_action("godotvim.focus.down"),
-                WindowAction::Rotate => self.run_registry_action("godotvim.focus.cycle_next"),
+                WindowAction::Left => self.run_registry_action("godothelix.focus.left"),
+                WindowAction::Right => self.run_registry_action("godothelix.focus.right"),
+                WindowAction::Up => self.run_registry_action("godothelix.focus.up"),
+                WindowAction::Down => self.run_registry_action("godothelix.focus.down"),
+                WindowAction::Rotate => self.run_registry_action("godothelix.focus.cycle_next"),
                 WindowAction::Close => self.execute(&shortcut("script_editor/close_file"), editor),
                 _ => self.unsupported("Window splits", "are"),
             },

@@ -9,7 +9,7 @@
 //! `Caps::of_control` can never contribute [`Caps::FILEOPS`], because no
 //! widget class implies it: the FileSystem dock's Tree and the Scene tree are
 //! both a `Tree`. Granting it here is what stops
-//! `panelmap dock a godotvim.fs.create` from creating files at `res://` root
+//! `panelmap dock a godothelix.fs.create` from creating files at `res://` root
 //! from a focused Scene tree — `get_selected_path` returns `None` for a non-FS
 //! Tree and `begin_create` falls back to `"res://"`
 //! (`src/navigation/filesystem_explorer.rs`).
@@ -77,15 +77,15 @@ pub(crate) static DOCK_FILESYSTEM: SurfaceSpec = SurfaceSpec {
 /// the entire replacement for the hardcoded branch at
 /// `src/plugin/input.rs`.
 const DEFAULTS: &str = "\
-panelmap <physical> dock.filesystem a godotvim.fs.create
-panelmap <physical> dock.filesystem d godotvim.fs.delete
-panelmap <physical> dock.filesystem r godotvim.fs.rename
-panelmap <physical> dock.filesystem y godotvim.fs.yank_path
-panelmap <physical> dock.filesystem R godotvim.fs.refresh
+panelmap <physical> dock.filesystem a godothelix.fs.create
+panelmap <physical> dock.filesystem d godothelix.fs.delete
+panelmap <physical> dock.filesystem r godothelix.fs.rename
+panelmap <physical> dock.filesystem y godothelix.fs.yank_path
+panelmap <physical> dock.filesystem R godothelix.fs.refresh
 ";
 
 pub(crate) const PROVIDER: Provider = Provider {
-    tag: "godotvim.filesystem",
+    tag: "godothelix.filesystem",
     surfaces: &[&DOCK_FILESYSTEM],
     // Verbs stayed in `specs::SHIPPED` when P2 extracted them; see `Provider`.
     actions: &[],

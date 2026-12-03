@@ -7,10 +7,6 @@ settings and the security model. For a quick overview, see the
 [Helix's default keymap](https://docs.helix-editor.com/keymap.html); this page
 says where GodotHelix differs from it.
 
-Two names still say "vim", so existing settings and configs carry over: the
-Editor Settings section **Plugins > GodotVim** and the `godotvim.*` panel
-action ids.
-
 ---
 
 ## Table of Contents
@@ -358,7 +354,7 @@ between Godot's panels instead. The same keys work under `space w`.
 
 | Key | Command | Does |
 |-----|---------|------|
-| `w`, `C-w` | `rotate_view` | Move focus to the next panel (`godotvim.focus.cycle_next`) |
+| `w`, `C-w` | `rotate_view` | Move focus to the next panel (`godothelix.focus.cycle_next`) |
 | `h`, `C-h`, `left` | `jump_view_left` | Move focus to the panel on the left |
 | `j`, `C-j`, `down` | `jump_view_down` | Move focus to the panel below |
 | `k`, `C-k`, `up` | `jump_view_up` | Move focus to the panel above |
@@ -467,7 +463,7 @@ that only closes the popup:
 
 ```toml
 [panel."editor.completion"]
-esc = "godotvim.completion.dismiss"
+esc = "godothelix.completion.dismiss"
 ```
 
 ### Sequences in Insert mode
@@ -688,10 +684,10 @@ this page apply.
 
 Exactly one file is read, the first that applies:
 
-1. The file named by **Editor Settings > Plugins > GodotVim > Mapping > Config
+1. The file named by **Editor Settings > Plugins > GodotHelix > Mapping > Config
    File Path**, if that is set.
 2. `res://.godot-helix.toml`, in the project root, committed with the
-   project. **Security > Project Vimrc** decides how much of it loads; see
+   project. **Security > Project Config** decides how much of it loads; see
    [Security](#security).
 3. `user://godot-helix.toml`, in the project's user data folder, outside the
    project tree.
@@ -747,12 +743,12 @@ j = { k = "normal_mode" }                           # `jk` leaves Insert mode
 
 ```toml
 [panel."dock.filesystem"]
-n = "godotvim.fs.create"
+n = "godothelix.fs.create"
 a = false
-"C-r" = { action = "godotvim.fs.rename", flags = ["norepeat"] }
+"C-r" = { action = "godothelix.fs.rename", flags = ["norepeat"] }
 
 [panel.dock]
-"C-d" = { action = "godotvim.item.next", params = { count = 10 } }
+"C-d" = { action = "godothelix.item.next", params = { count = 10 } }
 ```
 
 One table per [surface](#surfaces-and-why-deeper-wins); quote surface names
@@ -785,11 +781,11 @@ your `config.toml` becomes one:
 
 | `config.toml` entry | Becomes |
 |---------------------|---------|
-| `[panel.dock]` `n = "godotvim.item.next"` | `panelmap dock n godotvim.item.next` |
+| `[panel.dock]` `n = "godothelix.item.next"` | `panelmap dock n godothelix.item.next` |
 | `[panel.dock]` `j = false` | `panelunmap dock j` |
-| `[panel.dock]` `"C-r" = { action = "godotvim.fs.rename", flags = ["physical", "norepeat"] }` | `panelmap <physical> <norepeat> dock <C-r> godotvim.fs.rename` |
-| `[panel.dock]` `"C-d" = { action = "godotvim.item.next", params = { count = 10 } }` | `panelmap dock <C-d> godotvim.item.next count=10` |
-| `[panel."dock.filesystem"]` `"d d" = "godotvim.fs.delete"` | `panelmap dock.filesystem dd godotvim.fs.delete` |
+| `[panel.dock]` `"C-r" = { action = "godothelix.fs.rename", flags = ["physical", "norepeat"] }` | `panelmap <physical> <norepeat> dock <C-r> godothelix.fs.rename` |
+| `[panel.dock]` `"C-d" = { action = "godothelix.item.next", params = { count = 10 } }` | `panelmap dock <C-d> godothelix.item.next count=10` |
+| `[panel."dock.filesystem"]` `"d d" = "godothelix.fs.delete"` | `panelmap dock.filesystem dd godothelix.fs.delete` |
 | `[panel."dock.filesystem"]` `"C-h" = "native"` | `panelmap dock.filesystem <C-h> native` |
 
 `:panelmap` prints bindings in the line form, which is also how rejections
@@ -835,8 +831,8 @@ one**, so to move a binding, remove the old key and add the new one:
 [panel.dock]
 j = false
 k = false
-n = { action = "godotvim.item.next", flags = ["physical"] }
-e = { action = "godotvim.item.prev", flags = ["physical"] }
+n = { action = "godothelix.item.next", flags = ["physical"] }
+e = { action = "godothelix.item.prev", flags = ["physical"] }
 ```
 
 Without the two `false` entries, `j` and `k` would keep working alongside `n`
@@ -876,10 +872,10 @@ Because `dock.filesystem` is deeper than `dock`, one key can mean two things:
 
 ```toml
 [panel.dock]
-r = "godotvim.item.prev"
+r = "godothelix.item.prev"
 
 [panel."dock.filesystem"]
-r = { action = "godotvim.fs.rename", flags = ["physical"] }
+r = { action = "godothelix.fs.rename", flags = ["physical"] }
 ```
 
 Four surfaces stop the walk, in two ways:
@@ -901,7 +897,7 @@ typed key has been offered to all of them.
 
 | Value | Meaning |
 |-------|---------|
-| `"godotvim.*"` | A registered action id, see [Actions](#actions). A typo is rejected at load, never a silently dead key. |
+| `"godothelix.*"` | A registered action id, see [Actions](#actions). A typo is rejected at load, never a silently dead key. |
 | `"native"` | Give this keystroke back to Godot at this surface and stop walking. |
 | `false` | Remove the binding for this key on this surface. |
 
@@ -927,7 +923,7 @@ tables safe to read from a committed project config.
     Dvorak, Colemak or AZERTY the key in the QWERTY `j` position does not
     report `j`.
   - Without `void`, the chords leak to Godot at the edges of your layout:
-    `godotvim.focus.left` declines when there is no panel to the left, and the
+    `godothelix.focus.left` declines when there is no panel to the left, and the
     key would reach Godot.
   - Without `norepeat`, holding `C-j` queues about twenty focus changes a
     second.
@@ -948,13 +944,13 @@ only**. They are honoured on every surface.
 | Parameter | Range | Meaning |
 |-----------|-------|---------|
 | `count` | `1` to `100` | Repeat the action this many times per keystroke |
-| `replace` | `0` or `1` (default `0`) | On `godotvim.completion.confirm`: with `1`, also overwrite the rest of the word after the cursor, like Godot's Completion Replace |
+| `replace` | `0` or `1` (default `0`) | On `godothelix.completion.confirm`: with `1`, also overwrite the rest of the word after the cursor, like Godot's Completion Replace |
 
 ```toml
 # Bigger steps in any dock.
 [panel.dock]
-"C-d" = { action = "godotvim.item.next", params = { count = 10 } }
-"C-u" = { action = "godotvim.item.prev", params = { count = 10 } }
+"C-d" = { action = "godothelix.item.next", params = { count = 10 } }
+"C-u" = { action = "godothelix.item.prev", params = { count = 10 } }
 ```
 
 An out-of-range `count` is rejected at load rather than clamped.
@@ -966,35 +962,35 @@ cannot, the rule is skipped and the keystroke keeps walking up.
 
 | Action id | Default binding | Does | Needs |
 |-----------|-----------------|------|-------|
-| `godotvim.item.next` | `j` on `dock` | Move to the next item | a vertical cursor |
-| `godotvim.item.prev` | `k` on `dock` | Move to the previous item | a vertical cursor |
-| `godotvim.item.collapse` | `h` on `dock` | Collapse the current item | a hierarchy (`Tree`) |
-| `godotvim.item.expand` | `l` on `dock` | Expand the current item | a hierarchy (`Tree`) |
-| `godotvim.item.activate` | `ret` on `dock` | Open or activate the current item | activation (`Tree`, `ItemList`) |
-| `godotvim.dock.search` | `/` on `dock` | Focus the dock's filter box | |
-| `godotvim.focus.editor` | `esc` on `dock` | Return focus to the script editor | |
-| `godotvim.focus.left` | `C-h` on `panel` | Move focus to the panel on the left | |
-| `godotvim.focus.right` | `C-l` on `panel` | Move focus to the panel on the right | |
-| `godotvim.focus.up` | `C-k` on `panel` | Move focus to the panel above | |
-| `godotvim.focus.down` | `C-j` on `panel` | Move focus to the panel below | |
-| `godotvim.focus.cycle_next` | (unbound, see below) | Cycle focus to the next panel | |
-| `godotvim.focus.cycle_prev` | (unbound, see below) | Cycle focus to the previous panel | |
-| `godotvim.search.accept` | `ret`, `esc` on `searchbox` | Leave the filter box, keeping the filter | a text field |
-| `godotvim.fs.create` | `a` on `dock.filesystem` | Create a file or folder | the FileSystem dock |
-| `godotvim.fs.delete` | `d` on `dock.filesystem` | Delete the selected path | the FileSystem dock |
-| `godotvim.fs.rename` | `r` on `dock.filesystem` | Rename the selected path | the FileSystem dock |
-| `godotvim.fs.yank_path` | `y` on `dock.filesystem` | Copy the selected path to the clipboard | the FileSystem dock |
-| `godotvim.fs.refresh` | `R` on `dock.filesystem` | Rescan the filesystem | the FileSystem dock |
-| `godotvim.debugger.frame_next` | `J` on `dock.debugger` | Select the next stack frame or breakpoint | a vertical cursor |
-| `godotvim.debugger.frame_prev` | `K` on `dock.debugger` | Select the previous stack frame or breakpoint | a vertical cursor |
-| `godotvim.debugger.frame_last` | `G` on `dock.debugger` | Select the deepest stack frame | a vertical cursor |
-| `godotvim.debugger.yank_frame` | `y` on `dock.debugger` | Copy the selected row to the clipboard | a vertical cursor |
-| `godotvim.completion.trigger` | (unbound: Ctrl+Space is Godot's Completion Query) | Open the completion popup | |
-| `godotvim.completion.next` | `C-n` on `editor.completion` | Next candidate, opening the popup if closed | |
-| `godotvim.completion.prev` | `C-p` on `editor.completion` | Previous candidate, opening the popup if closed | |
-| `godotvim.completion.confirm` | `C-y` on `editor.completion` | Accept the highlighted candidate (`replace = 1` also overwrites the rest of the word) | a visible popup |
-| `godotvim.completion.dismiss` | `C-e` on `editor.completion` | Close the popup, staying in Insert mode | a visible popup |
-| `godotvim.completion.navigate` | (unbound: the arrows are Godot's) | Hand the key to the popup's own handling | a visible popup |
+| `godothelix.item.next` | `j` on `dock` | Move to the next item | a vertical cursor |
+| `godothelix.item.prev` | `k` on `dock` | Move to the previous item | a vertical cursor |
+| `godothelix.item.collapse` | `h` on `dock` | Collapse the current item | a hierarchy (`Tree`) |
+| `godothelix.item.expand` | `l` on `dock` | Expand the current item | a hierarchy (`Tree`) |
+| `godothelix.item.activate` | `ret` on `dock` | Open or activate the current item | activation (`Tree`, `ItemList`) |
+| `godothelix.dock.search` | `/` on `dock` | Focus the dock's filter box | |
+| `godothelix.focus.editor` | `esc` on `dock` | Return focus to the script editor | |
+| `godothelix.focus.left` | `C-h` on `panel` | Move focus to the panel on the left | |
+| `godothelix.focus.right` | `C-l` on `panel` | Move focus to the panel on the right | |
+| `godothelix.focus.up` | `C-k` on `panel` | Move focus to the panel above | |
+| `godothelix.focus.down` | `C-j` on `panel` | Move focus to the panel below | |
+| `godothelix.focus.cycle_next` | (unbound, see below) | Cycle focus to the next panel | |
+| `godothelix.focus.cycle_prev` | (unbound, see below) | Cycle focus to the previous panel | |
+| `godothelix.search.accept` | `ret`, `esc` on `searchbox` | Leave the filter box, keeping the filter | a text field |
+| `godothelix.fs.create` | `a` on `dock.filesystem` | Create a file or folder | the FileSystem dock |
+| `godothelix.fs.delete` | `d` on `dock.filesystem` | Delete the selected path | the FileSystem dock |
+| `godothelix.fs.rename` | `r` on `dock.filesystem` | Rename the selected path | the FileSystem dock |
+| `godothelix.fs.yank_path` | `y` on `dock.filesystem` | Copy the selected path to the clipboard | the FileSystem dock |
+| `godothelix.fs.refresh` | `R` on `dock.filesystem` | Rescan the filesystem | the FileSystem dock |
+| `godothelix.debugger.frame_next` | `J` on `dock.debugger` | Select the next stack frame or breakpoint | a vertical cursor |
+| `godothelix.debugger.frame_prev` | `K` on `dock.debugger` | Select the previous stack frame or breakpoint | a vertical cursor |
+| `godothelix.debugger.frame_last` | `G` on `dock.debugger` | Select the deepest stack frame | a vertical cursor |
+| `godothelix.debugger.yank_frame` | `y` on `dock.debugger` | Copy the selected row to the clipboard | a vertical cursor |
+| `godothelix.completion.trigger` | (unbound: Ctrl+Space is Godot's Completion Query) | Open the completion popup | |
+| `godothelix.completion.next` | `C-n` on `editor.completion` | Next candidate, opening the popup if closed | |
+| `godothelix.completion.prev` | `C-p` on `editor.completion` | Previous candidate, opening the popup if closed | |
+| `godothelix.completion.confirm` | `C-y` on `editor.completion` | Accept the highlighted candidate (`replace = 1` also overwrites the rest of the word) | a visible popup |
+| `godothelix.completion.dismiss` | `C-e` on `editor.completion` | Close the popup, staying in Insert mode | a visible popup |
+| `godothelix.completion.navigate` | (unbound: the arrows are Godot's) | Hand the key to the popup's own handling | a visible popup |
 
 To bind Ctrl+Space yourself, write `"C-@"`: Godot reports Ctrl+Space as
 Ctrl+`@`.
@@ -1005,8 +1001,8 @@ menu in the editor. To cycle from a dock, bind it yourself:
 
 ```toml
 [panel.panel]
-"A-]" = { action = "godotvim.focus.cycle_next", flags = ["physical", "void", "norepeat"] }
-"A-[" = { action = "godotvim.focus.cycle_prev", flags = ["physical", "void", "norepeat"] }
+"A-]" = { action = "godothelix.focus.cycle_next", flags = ["physical", "void", "norepeat"] }
+"A-[" = { action = "godothelix.focus.cycle_prev", flags = ["physical", "void", "norepeat"] }
 ```
 
 ### Multi-key sequences
@@ -1018,7 +1014,7 @@ surfaces the script editor cannot reach**:
 # Legal: dock.filesystem is never live while you edit a script.
 [panel."dock.filesystem"]
 d = false
-"d d" = { action = "godotvim.fs.delete", flags = ["physical"] }
+"d d" = { action = "godothelix.fs.delete", flags = ["physical"] }
 ```
 
 `panel` and every `editor.*` surface reject a sequence, and so does any
@@ -1038,22 +1034,22 @@ shorter rule to opt it out of the wait.
 
 | Entry | Rejected because |
 |-------|------------------|
-| `[panel.sidebar]` `j = "godotvim.item.next"` | no surface named `sidebar` |
+| `[panel.sidebar]` `j = "godothelix.item.next"` | no surface named `sidebar` |
 | `[panel.Dock]` `j = ...` | surface ids are lowercase |
-| `[panel.dock]` `j = "godotvim.item.nxt"` | no action named `godotvim.item.nxt` |
+| `[panel.dock]` `j = "godothelix.item.nxt"` | no action named `godothelix.item.nxt` |
 | `[panel.dock]` `j = "filesystem_dock/rename"` | not an action id and not `native` |
 | `[panel."editor.insert"]` `"C-h" = ...` | `editor.insert` is a barrier and takes no bindings |
 | `[panel.panel]` `"g d" = ...` | `panel` is reachable from the script editor, so its bindings must be a single key |
 | `[panel.panel]` `g = ...` | `g` starts a key sequence in the editor |
-| `[panel.dock]` `j = { action = "godotvim.item.next", params = { count = 0 } }` | `count` is outside `1..=100` |
-| `[panel.dock]` `j = { action = "godotvim.item.next", flags = ["physicl"] }` | unknown flag |
-| `[panel.dock]` `j = { action = "godotvim.item.next", repeat = 2 }` | unknown field (`action`, `flags`, `params`) |
+| `[panel.dock]` `j = { action = "godothelix.item.next", params = { count = 0 } }` | `count` is outside `1..=100` |
+| `[panel.dock]` `j = { action = "godothelix.item.next", flags = ["physicl"] }` | unknown flag |
+| `[panel.dock]` `j = { action = "godothelix.item.next", repeat = 2 }` | unknown field (`action`, `flags`, `params`) |
 
 ---
 
 ## Settings
 
-All settings are in **Editor > Editor Settings > Plugins > GodotVim**. They are
+All settings are in **Editor > Editor Settings > Plugins > GodotHelix**. They are
 per-user editor settings, stored in Godot's `editor_settings-*.tres`, not in
 the project.
 
@@ -1064,26 +1060,26 @@ Behavior > Indent**. `>`, `<` and `C-c` follow them.
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Enabled | `plugins/GodotVim/enabled` | `bool` | `true` | Master switch for every project. When `false` the plugin handles no keys, draws no overlays and reads no config. To turn it off for one project only, disable it in that project's **Project Settings > Plugins**. |
-| Log Level | `plugins/GodotVim/log_level` | `enum` | `Off` | `Off`, `Error`, `Warn`, `Info`, `Debug`, `Trace`. See [DEBUGGING.md](DEBUGGING.md). |
+| Enabled | `plugins/GodotHelix/enabled` | `bool` | `true` | Master switch for every project. When `false` the plugin handles no keys, draws no overlays and reads no config. To turn it off for one project only, disable it in that project's **Project Settings > Plugins**. |
+| Log Level | `plugins/GodotHelix/log_level` | `enum` | `Off` | `Off`, `Error`, `Warn`, `Info`, `Debug`, `Trace`. See [DEBUGGING.md](DEBUGGING.md). |
 
 ### Editor
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Line Number Mode | `plugins/GodotVim/editor/line_number_mode` | `enum` | `Hybrid` | `None`, `Absolute`, `Relative`, `Hybrid`. See [Line numbers](#line-numbers). |
+| Line Number Mode | `plugins/GodotHelix/editor/line_number_mode` | `enum` | `Hybrid` | `None`, `Absolute`, `Relative`, `Hybrid`. See [Line numbers](#line-numbers). |
 
 ### Cursor settings
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Enabled | `plugins/GodotVim/cursor/enabled` | `bool` | `true` | The cursor overlay. Off, Godot's own caret is used. **Not** the master switch. |
-| Lerp Speed | `plugins/GodotVim/cursor/lerp_speed` | `float` | `25.0` | Glide speed, on a log-scaled slider from 1 to 500. Higher is snappier; 500 settles within one 60 Hz frame. |
-| Underline Height | `plugins/GodotVim/cursor/underline_height` | `float` | `4.0` | Kept from GodotVim; no GodotHelix mode draws an underline cursor. |
-| Normal Mode Color | `plugins/GodotVim/cursor/normal_mode_color` | `Color` | `#FFFFFF` | Cursor colour in Normal mode. |
-| Insert Mode Color | `plugins/GodotVim/cursor/insert_mode_color` | `Color` | `#55FF7F` | Cursor colour in Insert mode. |
-| Visual Mode Color | `plugins/GodotVim/cursor/visual_mode_color` | `Color` | `#FFB855` | Cursor colour in Select mode. |
-| Command Mode Color | `plugins/GodotVim/cursor/command_mode_color` | `Color` | `#FFFFFF` | Cursor colour while a prompt is open. |
+| Enabled | `plugins/GodotHelix/cursor/enabled` | `bool` | `true` | The cursor overlay. Off, Godot's own caret is used. **Not** the master switch. |
+| Lerp Speed | `plugins/GodotHelix/cursor/lerp_speed` | `float` | `25.0` | Glide speed, on a log-scaled slider from 1 to 500. Higher is snappier; 500 settles within one 60 Hz frame. |
+| Underline Height | `plugins/GodotHelix/cursor/underline_height` | `float` | `4.0` | Kept from GodotVim; no GodotHelix mode draws an underline cursor. |
+| Normal Mode Color | `plugins/GodotHelix/cursor/normal_mode_color` | `Color` | `#FFFFFF` | Cursor colour in Normal mode. |
+| Insert Mode Color | `plugins/GodotHelix/cursor/insert_mode_color` | `Color` | `#55FF7F` | Cursor colour in Insert mode. |
+| Visual Mode Color | `plugins/GodotHelix/cursor/visual_mode_color` | `Color` | `#FFB855` | Cursor colour in Select mode. |
+| Command Mode Color | `plugins/GodotHelix/cursor/command_mode_color` | `Color` | `#FFFFFF` | Cursor colour while a prompt is open. |
 
 Glide time to settle, in ms (`ln(2 * distance) / speed`):
 
@@ -1103,23 +1099,23 @@ Godot's settings under `text_editor/appearance/caret/`.
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Timeoutlen | `plugins/GodotVim/mapping/timeoutlen` | `int` | `1000` | How long a multi-key panel binding waits for its next key, in ms (100 to 5000). Keys in the script editor do not time out. |
-| Config File Path | `plugins/GodotVim/mapping/config_file_path` | `string` | `""` | A `config.toml` to read instead of the project's or the user's. Empty: `res://.godot-helix.toml`, else `user://godot-helix.toml`. |
+| Timeoutlen | `plugins/GodotHelix/mapping/timeoutlen` | `int` | `1000` | How long a multi-key panel binding waits for its next key, in ms (100 to 5000). Keys in the script editor do not time out. |
+| Config File Path | `plugins/GodotHelix/mapping/config_file_path` | `string` | `""` | A `config.toml` to read instead of the project's or the user's. Empty: `res://.godot-helix.toml`, else `user://godot-helix.toml`. |
 
 ### Input
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Passthrough Keys | `plugins/GodotVim/input/passthrough_keys` | `string` | `""` | Comma-separated keys the script editor hands to Godot in every mode, in angle-bracket notation (`<C-v>,<C-a>`). Docks never check it. |
-| Back As Escape | `plugins/GodotVim/input/back_as_escape` | `bool` | `true` | Android only, and listed only there: in the script editor the Back key and the back gesture act as Esc. |
+| Passthrough Keys | `plugins/GodotHelix/input/passthrough_keys` | `string` | `""` | Comma-separated keys the script editor hands to Godot in every mode, in angle-bracket notation (`<C-v>,<C-a>`). Docks never check it. |
+| Back As Escape | `plugins/GodotHelix/input/back_as_escape` | `bool` | `true` | Android only, and listed only there: in the script editor the Back key and the back gesture act as Esc. |
 
 ### Security settings
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Shell Execution | `plugins/GodotVim/security/shell_execution` | `enum` | `Disabled` | `Disabled` or `Enabled`: allow `\|`, `A-\|`, `!`, `A-!`, `$` and `:sh`. |
-| File Access Scope | `plugins/GodotVim/security/file_access_scope` | `enum` | `ProjectOnly` | `ProjectOnly` or `Unrestricted`: where `:w {path}` and `:open` may reach. |
-| Project Vimrc | `plugins/GodotVim/security/project_vimrc` | `enum` | `Sandbox` | `Disabled`, `Sandbox`, `Trusted`: how much of `res://.godot-helix.toml` loads. |
+| Shell Execution | `plugins/GodotHelix/security/shell_execution` | `enum` | `Disabled` | `Disabled` or `Enabled`: allow `\|`, `A-\|`, `!`, `A-!`, `$` and `:sh`. |
+| File Access Scope | `plugins/GodotHelix/security/file_access_scope` | `enum` | `ProjectOnly` | `ProjectOnly` or `Unrestricted`: where `:w {path}` and `:open` may reach. |
+| Project Config | `plugins/GodotHelix/security/project_config` | `enum` | `Sandbox` | `Disabled`, `Sandbox`, `Trusted`: how much of `res://.godot-helix.toml` loads. |
 
 A project cannot change these three or Config File Path: see
 [Security](#security).
@@ -1128,13 +1124,13 @@ A project cannot change these three or Config File Path: see
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Normal BG | `plugins/GodotVim/status_bar/normal_bg` | `Color` | `rgb(0.5, 0.6, 0.8)` | Background in Normal mode |
-| Insert BG | `plugins/GodotVim/status_bar/insert_bg` | `Color` | `rgb(0.6, 0.8, 0.5)` | Background in Insert mode |
-| Visual BG | `plugins/GodotVim/status_bar/visual_bg` | `Color` | `rgb(0.8, 0.5, 0.5)` | Background in Select mode |
-| Command BG | `plugins/GodotVim/status_bar/command_bg` | `Color` | `rgb(0.157, 0.173, 0.204)` | Background while a prompt is open |
-| Recording BG | `plugins/GodotVim/status_bar/recording_bg` | `Color` | `rgb(0.9, 0.2, 0.2)` | Background while recording a macro |
-| Text FG | `plugins/GodotVim/status_bar/text_fg` | `Color` | `#FFFFFF` | Text colour |
-| Error FG | `plugins/GodotVim/status_bar/error_fg` | `Color` | `rgb(1.0, 0.3, 0.3)` | Colour of error messages |
+| Normal BG | `plugins/GodotHelix/status_bar/normal_bg` | `Color` | `rgb(0.5, 0.6, 0.8)` | Background in Normal mode |
+| Insert BG | `plugins/GodotHelix/status_bar/insert_bg` | `Color` | `rgb(0.6, 0.8, 0.5)` | Background in Insert mode |
+| Visual BG | `plugins/GodotHelix/status_bar/visual_bg` | `Color` | `rgb(0.8, 0.5, 0.5)` | Background in Select mode |
+| Command BG | `plugins/GodotHelix/status_bar/command_bg` | `Color` | `rgb(0.157, 0.173, 0.204)` | Background while a prompt is open |
+| Recording BG | `plugins/GodotHelix/status_bar/recording_bg` | `Color` | `rgb(0.9, 0.2, 0.2)` | Background while recording a macro |
+| Text FG | `plugins/GodotHelix/status_bar/text_fg` | `Color` | `#FFFFFF` | Text colour |
+| Error FG | `plugins/GodotHelix/status_bar/error_fg` | `Color` | `rgb(1.0, 0.3, 0.3)` | Colour of error messages |
 
 ---
 
@@ -1152,11 +1148,11 @@ GodotHelix is a native extension, so it ships restrictive:
 - **Project overrides are ignored.** Godot lets a project override Editor
   Settings (`[editor_overrides]` in `project.godot`, which **Override for
   Project** in the Editor Settings dialog writes). For Shell Execution, File
-  Access Scope, Project Vimrc and Config File Path, GodotHelix reads only your
+  Access Scope, Project Config and Config File Path, GodotHelix reads only your
   own value, so a committed project cannot turn on the shell, widen file
   access, trust its own config or point Config File Path at a file of its
   choosing. Output shows one warning when a project overrides one of them.
-- **A project's config is sandboxed.** **Project Vimrc** governs
+- **A project's config is sandboxed.** **Project Config** governs
   `res://.godot-helix.toml`:
   - `Disabled`: the file is not read.
   - `Sandbox` (default): it loads, except that remaps to `:` command lines are
@@ -1169,7 +1165,7 @@ GodotHelix is a native extension, so it ships restrictive:
   The file named by Config File Path and `user://godot-helix.toml` are yours
   and always load in full.
 - **Panel tables are a closed vocabulary.** A `[panel]` value can only name a
-  registered `godotvim.*` action, `native`, or remove a binding, with integer
+  registered `godothelix.*` action, `native`, or remove a binding, with integer
   parameters; there is no shell or `:` form. A project config's `[panel]`
   bindings load only under `Trusted`.
 

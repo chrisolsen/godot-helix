@@ -1,4 +1,4 @@
-//! Settings registration -- ensures all GodotVim keys exist in `EditorSettings`
+//! Settings registration -- ensures all GodotHelix keys exist in `EditorSettings`
 //! with correct default values, types, and property hints.
 //!
 //! Called once during `enter_tree`. Each setting goes through a three-step
@@ -23,7 +23,7 @@ use godot::register::info::PropertyHint;
 
 use super::{defaults, keys};
 
-/// Register all GodotVim settings into `EditorSettings`.
+/// Register all GodotHelix settings into `EditorSettings`.
 ///
 /// Idempotent: the untouched guard never overwrites a user customization,
 /// so this is safe to call on every `enter_tree` (e.g., after plugin reload).
@@ -148,6 +148,9 @@ pub(crate) fn register_all(settings: &mut EditorSettings) {
         defaults::status_bar_error_fg(),
     );
 
+    // After registration, so each key's default is known.
+    migrate_from_godotvim(settings);
+
     if revision < SETTINGS_REVISION {
         settings.set_setting(keys::SETTINGS_REVISION, &SETTINGS_REVISION.to_variant());
     }
@@ -161,7 +164,7 @@ pub(crate) fn register_all(settings: &mut EditorSettings) {
 // Godot saves a setting whenever it has a property hint, even when the value
 // equals its initial value: `_get_property_list` replaces the usage it worked
 // out, STORAGE dropped for an unchanged value, with the hint's own
-// PropertyInfo, whose default usage includes STORAGE. Every GodotVim setting
+// PropertyInfo, whose default usage includes STORAGE. Every GodotHelix setting
 // has a hint, so every old default is in the user's `.tres`, loaded before
 // registration and, on a cold start, with no revert value yet. Such a value
 // can only be recognised by naming the old default, and only once: after the
@@ -175,6 +178,48 @@ pub(crate) fn register_all(settings: &mut EditorSettings) {
 ///
 /// - 1: Textwidth's default moved from 80 to 0.
 const SETTINGS_REVISION: i64 = 1;
+
+/// Where a GodotVim release kept a setting, for each key that had one.
+fn godotvim_key(key: &str) -> Option<String> {
+    let rest = key
+        .strip_prefix("plugins/GodotHelix/")
+        .map(|r| ("plugins/GodotVim/", r))
+        .or_else(|| {
+            key.strip_prefix("_plugins/GodotHelix/")
+                .map(|r| ("_plugins/GodotVim/", r))
+        })?;
+    let name = if rest.1 == "security/project_config" {
+        "security/project_vimrc"
+    } else {
+        rest.1
+    };
+    Some(format!("{}{name}", rest.0))
+}
+
+/// Move settings saved by GodotVim to their GodotHelix keys. The old value
+/// is taken while the new key still holds its default; one the user changed
+/// under GodotHelix wins. The old key is erased either way, so this runs once.
+fn migrate_from_godotvim(settings: &mut EditorSettings) {
+    for key in keys::ALL {
+        let Some(old) = godotvim_key(key) else {
+            continue;
+        };
+        if !settings.has_setting(&old) {
+            continue;
+        }
+        // `get`, not `get_setting`: the stored values, not a project's
+        // override (see `seed_default`).
+        let value = settings.get(&old);
+        let untouched = !settings.has_setting(*key)
+            || (settings.property_can_revert(*key)
+                && settings.get(*key) == settings.property_get_revert(*key));
+        if untouched && *key != keys::SETTINGS_REVISION {
+            settings.set_setting(*key, &value);
+            log::info!("settings: moved {old} to {key}");
+        }
+        settings.erase(&old);
+    }
+}
 
 /// The revision recorded in `EditorSettings`, or 0 when there is none.
 fn stored_revision(settings: &EditorSettings) -> i64 {
@@ -375,7 +420,26 @@ fn add_property_info(
 
 #[cfg(test)]
 mod tests {
-    use super::is_untouched;
+    use super::{godotvim_key, is_untouched};
+
+    #[test]
+    fn every_key_has_its_godotvim_name() {
+        assert_eq!(
+            godotvim_key("plugins/GodotHelix/cursor/enabled").as_deref(),
+            Some("plugins/GodotVim/cursor/enabled")
+        );
+        assert_eq!(
+            godotvim_key("plugins/GodotHelix/security/project_config").as_deref(),
+            Some("plugins/GodotVim/security/project_vimrc")
+        );
+        assert_eq!(
+            godotvim_key("_plugins/GodotHelix/settings_revision").as_deref(),
+            Some("_plugins/GodotVim/settings_revision")
+        );
+        for key in crate::settings::keys::ALL {
+            assert!(godotvim_key(key).is_some(), "{key}");
+        }
+    }
 
     #[test]
     fn missing_key_is_untouched() {

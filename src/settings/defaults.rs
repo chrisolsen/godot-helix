@@ -1,4 +1,4 @@
-//! Default value constants for all GodotVim editor settings.
+//! Default value constants for all GodotHelix editor settings.
 //!
 //! Each constant serves double duty: it seeds `EditorSettings` during registration
 //! (so the key exists on first launch) and acts as the fallback when a read returns

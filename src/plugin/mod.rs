@@ -69,7 +69,7 @@ struct SearchSuppression {
 #[derive(Debug, Clone)]
 pub(crate) enum PendingUiAction {
     /// Run one of the plugin's registry actions by name, such as
-    /// `godotvim.focus.left`.
+    /// `godothelix.focus.left`.
     RunRegistryAction { name: String, count: u32 },
     /// `:panelmap` and `:panelmap <keys>`: print the panel bindings.
     PanelCommand(String),
@@ -142,7 +142,7 @@ pub struct GodotVimCore {
     esc_release: android::EscRelease,
     /// Android: when the Back key was last pressed.
     back_key: android::BackKey,
-    /// Desired master-enable state (mirrors plugins/GodotVim/enabled).
+    /// Desired master-enable state (mirrors plugins/GodotHelix/enabled).
     enabled: bool,
     /// Disabled->enabled EDGE detector (NOT a correctness gate): apply_enabled_state
     /// always reconciles toward `enabled`; `wired` only fires the one-shot
@@ -1588,7 +1588,7 @@ impl GodotVimCore {
     ///    surface and no sampled widget to derive them from, so gating here
     ///    would decline everything invisibly. `Caps` gates bindings only.
     /// 2. **`host_invocable: false` fails loudly.** An action that needs a
-    ///    focused panel — `godotvim.item.next` has nothing to move — reports
+    ///    focused panel — `godothelix.item.next` has nothing to move — reports
     ///    a real error rather than silently doing nothing.
     fn run_registry_action(&mut self, name: &str, count: u32) {
         let Some(id) = self.actions.id_of(name) else {
@@ -1615,7 +1615,7 @@ impl GodotVimCore {
         let mut params = crate::actions::action::Params::new();
         params.set_int("count", i64::from(count));
         // The explorer is lent here too, so `host_invocable: true` on
-        // `godotvim.fs.create` is honest: the prompt it opens is owned by
+        // `godothelix.fs.create` is honest: the prompt it opens is owned by
         // `self.fs_explorer`, and without the loan the action would decline
         // from the command line while working from a key.
         let mut cx =
@@ -1708,7 +1708,7 @@ mod build_index_tests {
         let reg = specs::registry();
         let (index, diagnostics) = build_index(
             &reg,
-            &lines("panelmap dock q godotvim.item.activate\n"),
+            &lines("panelmap dock q godothelix.item.activate\n"),
             "user://godot-helix.toml",
         );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
@@ -1737,8 +1737,8 @@ mod build_index_tests {
         let (index, diagnostics) = build_index(
             &reg,
             &lines(
-                "panelmap dock q godotvim.item.activate\n\
-                 panelmap dock w godotvim.item.nextt\n",
+                "panelmap dock q godothelix.item.activate\n\
+                 panelmap dock w godothelix.item.nextt\n",
             ),
             "res://.godot-helix.toml",
         );

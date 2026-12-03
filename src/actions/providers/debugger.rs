@@ -36,23 +36,23 @@
 //! # What this surface gets for free
 //!
 //! Naming `dock` as the parent is the entire cost of inheriting `j`/`k`
-//! (`godotvim.item.next`/`prev`), `h`/`l`, `/` (`godotvim.dock.search`), `<CR>`
-//! (`godotvim.item.activate` — which is what jumps to a breakpoint's source,
+//! (`godothelix.item.next`/`prev`), `h`/`l`, `/` (`godothelix.dock.search`), `<CR>`
+//! (`godothelix.item.activate` — which is what jumps to a breakpoint's source,
 //! since `breakpoints_tree` connects `item_activated`), and `<Esc>`
-//! (`godotvim.focus.editor`). Ctrl+hjkl still moves between panels, because
+//! (`godothelix.focus.editor`). Ctrl+hjkl still moves between panels, because
 //! `panel` is `dock`'s ancestor and this seal is `Open`. All of it is listed by
 //! `:panelmap`, explained by `:panelmap <lhs>`, and rebindable:
 //!
 //! ```vim
 //! panelunmap dock.debugger J
-//! panelmap   dock.debugger <C-n> godotvim.debugger.frame_next
-//! panelmap   dock.debugger 3K    godotvim.debugger.frame_prev count=3
-//! nnoremap   <leader>dy   <Action>(godotvim.debugger.yank_frame)
+//! panelmap   dock.debugger <C-n> godothelix.debugger.frame_next
+//! panelmap   dock.debugger 3K    godothelix.debugger.frame_prev count=3
+//! nnoremap   <leader>dy   <Action>(godothelix.debugger.yank_frame)
 //! ```
 //!
 //! # What it deliberately does NOT ship
 //!
-//! §7.2 sketches `godotvim.debugger.step_over` delegating to Godot's own
+//! §7.2 sketches `godothelix.debugger.step_over` delegating to Godot's own
 //! `debugger/step_over` shortcut (F10, registered at
 //! `editor/debugger/debugger_editor_plugin.cpp:49`). That verb is **not** here,
 //! and the omission is the honest one. `RuleTarget::Shortcut` parses, registers
@@ -206,9 +206,9 @@ fn walk(
 }
 
 pub(crate) static FRAME_NEXT: ActionSpec = ActionSpec {
-    id: "godotvim.debugger.frame_next",
+    id: "godothelix.debugger.frame_next",
     desc: "Debugger: select the next stack frame or breakpoint",
-    // The affordance, not the widget class — exactly as `godotvim.item.next`
+    // The affordance, not the widget class — exactly as `godothelix.item.next`
     // does. A future debugger panel that is an ItemList inherits this for free.
     requires: Caps::VNAV,
     // Meaningless without a focused debugger tree, so a `:action` invocation
@@ -222,7 +222,7 @@ pub(crate) static FRAME_NEXT: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FRAME_PREV: ActionSpec = ActionSpec {
-    id: "godotvim.debugger.frame_prev",
+    id: "godothelix.debugger.frame_prev",
     desc: "Debugger: select the previous stack frame or breakpoint",
     requires: Caps::VNAV,
     host_invocable: false,
@@ -234,7 +234,7 @@ pub(crate) static FRAME_PREV: ActionSpec = ActionSpec {
 };
 
 pub(crate) static FRAME_LAST: ActionSpec = ActionSpec {
-    id: "godotvim.debugger.frame_last",
+    id: "godothelix.debugger.frame_last",
     desc: "Debugger: select the deepest stack frame",
     requires: Caps::VNAV,
     host_invocable: false,
@@ -243,7 +243,7 @@ pub(crate) static FRAME_LAST: ActionSpec = ActionSpec {
 };
 
 pub(crate) static YANK_FRAME: ActionSpec = ActionSpec {
-    id: "godotvim.debugger.yank_frame",
+    id: "godothelix.debugger.yank_frame",
     desc: "Debugger: copy the selected row to the clipboard",
     // VNAV plus a cast, rather than a new capability bit. `Caps` has no "is a
     // Tree" bit and must not grow one: §7.3's rule is that a widget constraint
@@ -294,14 +294,14 @@ const ACTIONS: &[&ActionSpec] = &[&FRAME_NEXT, &FRAME_PREV, &FRAME_LAST, &YANK_F
 /// on `dock.debugger` and arm P8's pending-prefix timer for a keyset this small
 /// — cost with no payoff.
 const DEFAULTS: &str = "\
-panelmap dock.debugger J godotvim.debugger.frame_next
-panelmap dock.debugger K godotvim.debugger.frame_prev
-panelmap dock.debugger G godotvim.debugger.frame_last
-panelmap dock.debugger y godotvim.debugger.yank_frame
+panelmap dock.debugger J godothelix.debugger.frame_next
+panelmap dock.debugger K godothelix.debugger.frame_prev
+panelmap dock.debugger G godothelix.debugger.frame_last
+panelmap dock.debugger y godothelix.debugger.yank_frame
 ";
 
 pub(crate) const PROVIDER: Provider = Provider {
-    tag: "godotvim.debugger",
+    tag: "godothelix.debugger",
     surfaces: &[&DOCK_DEBUGGER],
     actions: ACTIONS,
     defaults: DEFAULTS,
@@ -605,7 +605,7 @@ mod tests {
                 spec.id
             );
             assert!(
-                spec.id.starts_with("godotvim.debugger."),
+                spec.id.starts_with("godothelix.debugger."),
                 "{} escapes this provider's namespace",
                 spec.id
             );
@@ -642,7 +642,7 @@ mod tests {
 
     #[test]
     fn the_provider_tag_matches_the_verb_namespace() {
-        assert_eq!(PROVIDER.tag, "godotvim.debugger");
+        assert_eq!(PROVIDER.tag, "godothelix.debugger");
         assert_eq!(PROVIDER.surfaces.len(), 1);
         assert_eq!(PROVIDER.actions.len(), 4);
     }

@@ -650,7 +650,7 @@ impl Forest {
     /// `PROVIDERS` order, mirroring `classify`.
     ///
     /// `caps` are the overlay's `grants` and NOTHING else. No widget caps,
-    /// because there is no anchor; that is what keeps `godotvim.search.accept`
+    /// because there is no anchor; that is what keeps `godothelix.search.accept`
     /// (`requires: Caps::TEXTENTRY`) permanently gated here rather than
     /// merely unlikely.
     pub(crate) fn overlay(&self, facts: &OverlayFacts) -> Option<SurfacePath> {

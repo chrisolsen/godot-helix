@@ -7,7 +7,7 @@
 
 # godot-helix's notice that it ignores a project's editor_overrides for a
 # user-only setting, printed at startup by the cases that set one.
-4 override-project-config ^WARNING: GodotHelix ignores this project's editor_overrides for plugins/GodotVim/security/project_vimrc\.
-4 override-config-path ^WARNING: GodotHelix ignores this project's editor_overrides for plugins/GodotVim/mapping/config_file_path\.
-4 override-file-access ^WARNING: GodotHelix ignores this project's editor_overrides for plugins/GodotVim/security/file_access_scope\.
-4 override-shell ^WARNING: GodotHelix ignores this project's editor_overrides for plugins/GodotVim/security/shell_execution\.
+4 override-project-config ^WARNING: GodotHelix ignores this project's editor_overrides for plugins/GodotHelix/security/project_config\.
+4 override-config-path ^WARNING: GodotHelix ignores this project's editor_overrides for plugins/GodotHelix/mapping/config_file_path\.
+4 override-file-access ^WARNING: GodotHelix ignores this project's editor_overrides for plugins/GodotHelix/security/file_access_scope\.
+4 override-shell ^WARNING: GodotHelix ignores this project's editor_overrides for plugins/GodotHelix/security/shell_execution\.

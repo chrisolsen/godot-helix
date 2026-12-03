@@ -1,9 +1,9 @@
-//! GodotVim settings infrastructure — registration, reading, and typed snapshots.
+//! GodotHelix settings infrastructure — registration, reading, and typed snapshots.
 //!
 //! This module bridges Godot's `EditorSettings` key-value store with the typed
 //! Rust configuration the engine and UI layers consume:
 //!
-//! - [`keys`]: setting key path constants (`plugins/GodotVim/...`).
+//! - [`keys`]: setting key path constants (`plugins/GodotHelix/...`).
 //! - [`defaults`]: default value constants and constructors.
 //! - [`registration`]: `register_all()` — ensures all keys exist with hints.
 //! - [`reader`]: `read_all()` — reads all settings into a [`SettingsSnapshot`].

@@ -359,8 +359,8 @@ impl FileSystemExplorer {
 /// `y` — copy the selected path to the clipboard.
 ///
 /// A free function rather than a method because it reads nothing from the
-/// explorer's own state. That is what makes `godotvim.fs.yank_path` honestly
-/// `host_invocable`: `:action godotvim.fs.yank_path` needs a focused dock
+/// explorer's own state. That is what makes `godothelix.fs.yank_path` honestly
+/// `host_invocable`: `:action godothelix.fs.yank_path` needs a focused dock
 /// widget, which it takes as an argument, and nothing else.
 ///
 /// `Handled` even when nothing is selected — verbatim from the original: the

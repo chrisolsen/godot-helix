@@ -82,7 +82,7 @@ runner reads `id`, `oracle` and `fixture` with grep.
 | `keys` | required | angle-bracket key notation (below), as a string or a list of strings |
 | `vkeys` | `keys` | the keys for vanilla, when they must differ; the `end` snapshot is then not compared with vanilla |
 | `gap_ms`, `settle_ms` | 120, 600 | wait after each key; length of `<wait>` |
-| `settings_before` | | Godot editor settings applied before the file opens; the plugin's own keys (`plugins/GodotVim/...`) are refused |
+| `settings_before` | | Godot editor settings applied before the file opens; the plugin's own keys (`plugins/GodotHelix/...`) are refused |
 | `settings` | | Godot editor settings applied after setup, before the keys |
 | `shortcuts` | | Shortcuts overrides, `{"action": ["S-Tab"]}` |
 | `sets` | | named groups of settings for `<set:NAME>`; may hold the plugin's keys |
@@ -118,7 +118,7 @@ Harness steps, none of them a key name:
 | `<snap:NAME>` | take a snapshot |
 | `<confirm>` | `CodeEdit.confirm_code_completion()`, as a click on a popup row |
 | `<now>` | the next key goes out in the same frame as the step before it |
-| `<set:NAME>` | apply `sets[NAME]`, wait 90 frames, then notify every node of the change, as the Settings dialog does; `plugins/GodotVim/enabled` off and on runs the plugin's disable and enable |
+| `<set:NAME>` | apply `sets[NAME]`, wait 90 frames, then notify every node of the change, as the Settings dialog does; `plugins/GodotHelix/enabled` off and on runs the plugin's disable and enable |
 | `<reopen>` | open `main.gd` again, as a double click in the FileSystem dock does, and wait for the plugin to attach; later steps and snapshots use that tab (`gd` cases only) |
 | `<E-key>` | the key as a key-repeat event |
 | `<undo>`, `<redo>` | `CodeEdit.undo()`, `redo()`, as Edit > Undo and the context menu call them |
@@ -226,7 +226,7 @@ case.
 | `user/` | files in `user://`, such as `user://godot-helix.toml` |
 | `home/` | files in HOME |
 | `project.godot` | appended to the project's `project.godot`, such as an `[editor_overrides]` section |
-| `config/settings.txt` | `key = value` lines in Godot's text format, merged into the settings file; every key must be a registered setting. The way to set the plugin's settings at startup, such as `plugins/GodotVim/security/project_vimrc` |
+| `config/settings.txt` | `key = value` lines in Godot's text format, merged into the settings file; every key must be a registered setting. The way to set the plugin's settings at startup, such as `plugins/GodotHelix/security/project_config` |
 | `config/editor_settings.tres` | a whole settings file, replacing the one the warm-up wrote. The runner still supports it; no case uses one at present |
 
 ## Rules

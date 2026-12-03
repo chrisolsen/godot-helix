@@ -1,4 +1,4 @@
 
 [editor_overrides]
 
-plugins/GodotVim/security/project_vimrc="Trusted"
+plugins/GodotHelix/security/project_config="Trusted"

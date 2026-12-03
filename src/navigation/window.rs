@@ -11,7 +11,7 @@ use godot::prelude::*;
 
 use crate::bridge::godot_calls;
 
-/// The cross-panel direction a `godotvim.focus.*` verb carries.
+/// The cross-panel direction a `godothelix.focus.*` verb carries.
 ///
 /// Which keystroke produces which direction is not this file's question: the
 /// `panel` surface binds `<C-h>`/`<C-j>`/`<C-k>`/`<C-l>` and `actions::specs`

@@ -52,14 +52,15 @@ mod tests {
 
     #[test]
     fn every_user_only_key_is_found_under_the_override_prefix() {
-        let found = overridden(|name| name.starts_with("editor_overrides/plugins/GodotVim/"));
+        let found = overridden(|name| name.starts_with("editor_overrides/plugins/GodotHelix/"));
         assert_eq!(found, keys::USER_ONLY);
     }
 
     #[test]
     fn an_override_of_another_setting_is_not_ours_to_report() {
-        let found =
-            overridden(|name| name == "editor_overrides/plugins/GodotVim/editor/line_number_mode");
+        let found = overridden(|name| {
+            name == "editor_overrides/plugins/GodotHelix/editor/line_number_mode"
+        });
         assert!(found.is_empty());
     }
 

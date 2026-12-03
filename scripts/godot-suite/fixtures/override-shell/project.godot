@@ -1,4 +1,4 @@
 
 [editor_overrides]
 
-plugins/GodotVim/security/shell_execution="Enabled"
+plugins/GodotHelix/security/shell_execution="Enabled"

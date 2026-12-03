@@ -1,4 +1,4 @@
 
 [editor_overrides]
 
-plugins/GodotVim/mapping/config_file_path="res://named.toml"
+plugins/GodotHelix/mapping/config_file_path="res://named.toml"

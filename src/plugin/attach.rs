@@ -304,7 +304,7 @@ impl GodotVimCore {
 
 /// Sync indent settings (expandtab, shiftwidth, tabstop) from CodeEdit.
 ///
-/// Godot is the source of truth for indentation -- overrides GodotVim defaults
+/// Godot is the source of truth for indentation -- overrides GodotHelix defaults
 /// so `>`, `<`, and auto-indent match the editor's actual behavior.
 pub(super) fn sync_indent_from_editor(
     editor: &Gd<CodeEdit>,

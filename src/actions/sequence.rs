@@ -625,7 +625,7 @@ mod tests {
 
     #[test]
     fn a_reserved_key_buffers_and_consumes() {
-        let index = index_with("panelmap dock gg godotvim.item.next");
+        let index = index_with("panelmap dock gg godothelix.item.next");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -642,7 +642,7 @@ mod tests {
     fn reserving_g_leaves_every_other_key_alone() {
         // The reservation is per-key, not per-surface: binding `gg` must not
         // make `o` or `j` start behaving like prefixes.
-        let index = index_with("panelmap dock gg godotvim.item.next");
+        let index = index_with("panelmap dock gg godothelix.item.next");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -659,7 +659,7 @@ mod tests {
 
     #[test]
     fn gg_fires_on_the_second_g() {
-        let index = index_with("panelmap dock gg godotvim.item.prev");
+        let index = index_with("panelmap dock gg godothelix.item.prev");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -668,7 +668,7 @@ mod tests {
             SeqStep::Buffered
         );
         let step = press(&mut pending, &index, &reg, &p, ch('g'));
-        assert_eq!(ran(&step), Some("godotvim.item.prev"));
+        assert_eq!(ran(&step), Some("godothelix.item.prev"));
         assert!(!pending.is_active(), "the buffer clears on execute");
     }
 
@@ -677,7 +677,7 @@ mod tests {
         // The deliberate divergence from Vim: a reserved prefix owns its whole
         // subtree, so the terminating key is consumed too rather than leaking
         // into `Tree` incremental search.
-        let index = index_with("panelmap dock gg godotvim.item.prev");
+        let index = index_with("panelmap dock gg godothelix.item.prev");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -695,8 +695,8 @@ mod tests {
         // the sequence layer must decline to buffer and let the single-key
         // walk have it.
         let index = index_with(
-            "panelmap dock gg godotvim.item.prev\n\
-             panelmap <nowait> dock g godotvim.item.next",
+            "panelmap dock gg godothelix.item.prev\n\
+             panelmap <nowait> dock g godothelix.item.next",
         );
         let reg = registry();
         let p = path("dock", TREE);
@@ -711,7 +711,7 @@ mod tests {
 
     #[test]
     fn a_three_key_sequence_buffers_twice() {
-        let index = index_with("panelmap dock gxj godotvim.item.next");
+        let index = index_with("panelmap dock gxj godothelix.item.next");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -725,16 +725,16 @@ mod tests {
         );
         assert_eq!(pending.keys(), &[ch('g'), ch('x')]);
         let step = press(&mut pending, &index, &reg, &p, ch('j'));
-        assert_eq!(ran(&step), Some("godotvim.item.next"));
+        assert_eq!(ran(&step), Some("godothelix.item.next"));
     }
 
     #[test]
     fn a_completed_sequence_is_gated_by_capabilities() {
-        // `godotvim.item.expand` needs HIERARCHY, which an `ItemList` does not
+        // `godothelix.item.expand` needs HIERARCHY, which an `ItemList` does not
         // offer. The gate must fire at the END of a sequence exactly as it
         // does on a single key — and because the prefix is already consumed,
         // the miss is a dead prefix rather than a fall-through.
-        let index = index_with("panelmap dock gl godotvim.item.expand");
+        let index = index_with("panelmap dock gl godothelix.item.expand");
         let reg = registry();
         let list = path("dock", Caps::VNAV | Caps::ACTIVATE);
         let mut pending = Pending::default();
@@ -749,14 +749,14 @@ mod tests {
         let mut pending = Pending::default();
         press(&mut pending, &index, &reg, &tree, ch('g'));
         let step = press(&mut pending, &index, &reg, &tree, ch('l'));
-        assert_eq!(ran(&step), Some("godotvim.item.expand"));
+        assert_eq!(ran(&step), Some("godothelix.item.expand"));
     }
 
     #[test]
     fn the_deepest_surface_wins_a_reservation() {
         let index = index_with(
-            "panelmap dock gg godotvim.item.next\n\
-             panelmap dock.filesystem gg godotvim.fs.refresh",
+            "panelmap dock gg godothelix.item.next\n\
+             panelmap dock.filesystem gg godothelix.fs.refresh",
         );
         let reg = registry();
         let fs = path("dock.filesystem", TREE | Caps::FILEOPS);
@@ -764,7 +764,7 @@ mod tests {
         press(&mut pending, &index, &reg, &fs, ch('g'));
         assert_eq!(pending.surface(), Some("dock.filesystem"));
         let step = press(&mut pending, &index, &reg, &fs, ch('g'));
-        assert_eq!(ran(&step), Some("godotvim.fs.refresh"));
+        assert_eq!(ran(&step), Some("godothelix.fs.refresh"));
     }
 
     #[test]
@@ -783,12 +783,12 @@ mod tests {
         index.upsert(seq_rule(
             "panel",
             &[ch('g'), ch('g')],
-            "godotvim.focus.left",
+            "godothelix.focus.left",
         ));
         index.upsert(seq_rule(
             "panel",
             &[ctrl('x'), ctrl('f')],
-            "godotvim.focus.left",
+            "godothelix.focus.left",
         ));
         let reg = registry();
         let search = path("searchbox", Caps::TEXTENTRY);
@@ -833,20 +833,20 @@ mod tests {
         let probes = Probes::from_slice(&[ch('x'), ch('j')]);
 
         // (i) the second probe COMPLETES the sequence.
-        let index = index_with("panelmap dock gj godotvim.item.next");
+        let index = index_with("panelmap dock gj godothelix.item.next");
         let mut pending = Pending::default();
         assert_eq!(
             press(&mut pending, &index, &reg, &p, ch('g')),
             SeqStep::Buffered
         );
         let step = press_probes(&mut pending, &index, &reg, &p, &probes, false);
-        assert_eq!(ran(&step), Some("godotvim.item.next"));
+        assert_eq!(ran(&step), Some("godothelix.item.next"));
         assert!(!pending.is_active());
 
         // (ii) the second probe EXTENDS it, which makes the buffer itself
         // observable: exactly the two keys that matched, with the rejected
         // probe gone rather than buried in the middle.
-        let index = index_with("panelmap dock gjj godotvim.item.prev");
+        let index = index_with("panelmap dock gjj godothelix.item.prev");
         let mut pending = Pending::default();
         press(&mut pending, &index, &reg, &p, ch('g'));
         assert_eq!(
@@ -871,7 +871,7 @@ mod tests {
         // US-QWERTY position, which the fixture reserves.
         let probes = Probes::from_slice_positional(&[ch('q'), ch('g')]);
 
-        let plain = index_with("panelmap dock gg godotvim.item.next");
+        let plain = index_with("panelmap dock gg godothelix.item.next");
         assert!(
             plain.has_physical_rule("dock"),
             "the shipped dock keyset carries <physical>, so the bail-out is \
@@ -886,7 +886,7 @@ mod tests {
         assert!(!pending.is_active());
 
         // The same keystroke against a rule that did ask.
-        let physical = index_with("panelmap <physical> dock gg godotvim.item.next");
+        let physical = index_with("panelmap <physical> dock gg godothelix.item.next");
         let mut pending = Pending::default();
         assert_eq!(
             press_probes(&mut pending, &physical, &reg, &p, &probes, false),
@@ -903,8 +903,8 @@ mod tests {
         // continuation the guess would take (`gg`) does not — and it is the
         // continuation that decides.
         let index = index_with(
-            "panelmap <physical> dock zz godotvim.item.next\n\
-             panelmap dock gg godotvim.item.prev",
+            "panelmap <physical> dock zz godothelix.item.next\n\
+             panelmap dock gg godothelix.item.prev",
         );
         let reg = registry();
         let p = path("dock", TREE);
@@ -931,7 +931,7 @@ mod tests {
         // THE echo rule. Holding `g` must not turn `gg` into `ggg`: the echo
         // is consumed and discarded, the buffer is left exactly as it was, and
         // the sequence still completes on the next genuine press.
-        let index = index_with("panelmap dock gg godotvim.item.prev");
+        let index = index_with("panelmap dock gg godothelix.item.prev");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -949,7 +949,7 @@ mod tests {
             assert!(pending.is_active(), "an echo must not abort the sequence");
         }
         let step = press(&mut pending, &index, &reg, &p, ch('g'));
-        assert_eq!(ran(&step), Some("godotvim.item.prev"));
+        assert_eq!(ran(&step), Some("godothelix.item.prev"));
     }
 
     #[test]
@@ -968,8 +968,8 @@ mod tests {
         // `Passthrough` rather than `Echo` so the held key still reaches
         // Godot's own repeat handling, matching the elastic default.
         let index = index_with(
-            "panelmap dock g godotvim.item.prev\n\
-             panelmap dock gg godotvim.item.next",
+            "panelmap dock g godothelix.item.prev\n\
+             panelmap dock gg godothelix.item.next",
         );
         let reg = registry();
         let p = path("dock", TREE);
@@ -1012,7 +1012,7 @@ mod tests {
     fn an_echo_with_no_buffer_open_is_an_ordinary_passthrough() {
         // Held `j` in a dock must keep auto-repeating; the echo rule applies
         // only while a sequence is in flight.
-        let index = index_with("panelmap dock gg godotvim.item.prev");
+        let index = index_with("panelmap dock gg godothelix.item.prev");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -1029,8 +1029,8 @@ mod tests {
         // `g` and `gg` both bound: `g` buffers (ambiguous), and the timer is
         // what makes the shorter one reachable at all.
         let index = index_with(
-            "panelmap dock gg godotvim.item.prev\n\
-             panelmap dock g godotvim.item.next",
+            "panelmap dock gg godothelix.item.prev\n\
+             panelmap dock g godothelix.item.next",
         );
         let reg = registry();
         let p = path("dock", TREE);
@@ -1047,7 +1047,7 @@ mod tests {
                 CandidateTarget::Action(_, spec) => spec.id,
                 CandidateTarget::Shortcut(_) => "<shortcut>",
             },
-            "godotvim.item.next"
+            "godothelix.item.next"
         );
         assert!(!pending.is_active(), "the buffer clears on timeout");
     }
@@ -1056,7 +1056,7 @@ mod tests {
     fn timeout_without_an_exact_match_flushes_and_synthesises_nothing() {
         // There is no replay channel: the buffered `g` is gone, and inventing
         // a `g` to hand back would be a different action in a later frame.
-        let index = index_with("panelmap dock gg godotvim.item.prev");
+        let index = index_with("panelmap dock gg godothelix.item.prev");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -1076,8 +1076,8 @@ mod tests {
     #[test]
     fn a_timed_out_exact_match_is_still_capability_gated() {
         let index = index_with(
-            "panelmap dock gl godotvim.item.next\n\
-             panelmap dock g godotvim.item.expand",
+            "panelmap dock gl godothelix.item.next\n\
+             panelmap dock g godothelix.item.expand",
         );
         let reg = registry();
         let list = path("dock", Caps::VNAV | Caps::ACTIVATE);
@@ -1093,7 +1093,7 @@ mod tests {
 
     #[test]
     fn a_surface_that_leaves_the_path_drops_the_buffer() {
-        let index = index_with("panelmap dock gg godotvim.item.prev");
+        let index = index_with("panelmap dock gg godothelix.item.prev");
         let reg = registry();
         let dock = path("dock", TREE);
         let mut pending = Pending::default();
@@ -1111,7 +1111,7 @@ mod tests {
 
     #[test]
     fn clear_is_idempotent_and_total() {
-        let index = index_with("panelmap dock gg godotvim.item.prev");
+        let index = index_with("panelmap dock gg godothelix.item.prev");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -1134,7 +1134,11 @@ mod tests {
         index.upsert(Rule {
             surface: "dock",
             lhs: long.clone(),
-            target: RuleTarget::Action(registry().id_of("godotvim.item.next").expect("registered")),
+            target: RuleTarget::Action(
+                registry()
+                    .id_of("godothelix.item.next")
+                    .expect("registered"),
+            ),
             params: Params::new(),
             consume: Consumption::Elastic,
             repeat: Repeat::Allow,
@@ -1156,7 +1160,7 @@ mod tests {
         assert_eq!(pending.keys().len(), MAX_KEY_SEQUENCE_LEN - 1);
         // The last key completes it, and the buffer never exceeded the cap.
         let step = press(&mut pending, &index, &reg, &p, ch('g'));
-        assert_eq!(ran(&step), Some("godotvim.item.next"));
+        assert_eq!(ran(&step), Some("godothelix.item.next"));
         assert!(pending.keys().len() <= MAX_KEY_SEQUENCE_LEN);
     }
 
@@ -1176,7 +1180,7 @@ mod tests {
             );
         }
 
-        let with_seq = index_with("panelmap dock gg godotvim.item.next");
+        let with_seq = index_with("panelmap dock gg godothelix.item.next");
         assert_eq!(
             path_reserves(&with_seq, &path("dock", TREE)),
             Some("dock"),
@@ -1206,11 +1210,11 @@ mod tests {
         // `<shift>` is in the fixture deliberately: it is the one construct
         // that writes an LHS into the trie without writing it into `slot_of`.
         let index = index_with(
-            "panelmap dock gg godotvim.item.prev\n\
-             panelmap dock gjj godotvim.item.next\n\
-             panelmap <nowait> dock dd godotvim.item.next\n\
-             panelmap <shift> dock <Tab> godotvim.item.next\n\
-             panelmap dock.filesystem yy godotvim.fs.yank_path",
+            "panelmap dock gg godothelix.item.prev\n\
+             panelmap dock gjj godothelix.item.next\n\
+             panelmap <nowait> dock dd godothelix.item.next\n\
+             panelmap <shift> dock <Tab> godothelix.item.next\n\
+             panelmap dock.filesystem yy godothelix.fs.yank_path",
         );
         let keys: Vec<KeyEvent> = "gjdyRahlk"
             .chars()
@@ -1240,7 +1244,7 @@ mod tests {
         // because reservations are DERIVED from the live slot table rather
         // than stored beside it.
         let index = index_with(
-            "panelmap dock gg godotvim.item.next\n\
+            "panelmap dock gg godothelix.item.next\n\
              panelunmap dock gg",
         );
         assert!(!index.reserves_any("dock"));
@@ -1296,8 +1300,8 @@ mod tests {
         crate::actions::bind::apply_text(
             &mut index,
             &registry(),
-            "panelmap panel gg godotvim.focus.left\n\
-             panelmap editor.nav gg godotvim.focus.left",
+            "panelmap panel gg godothelix.focus.left\n\
+             panelmap editor.nav gg godothelix.focus.left",
             &MappingOwner::User,
             "test",
             crate::actions::bind::Provenance::User,
@@ -1319,7 +1323,7 @@ mod tests {
         // The sequence layer produces `Candidate`s and nothing else: `dispose`
         // is unchanged, so `<void>`/`<norepeat>` mean the same thing at the
         // end of `gg` as they do on a bare key.
-        let index = index_with("panelmap <void> dock gg godotvim.item.next");
+        let index = index_with("panelmap <void> dock gg godothelix.item.next");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -1340,7 +1344,7 @@ mod tests {
     fn a_chord_can_be_reserved_too() {
         // Nothing about the layer is printable-only; `<C-x>` prefixes work,
         // and a chord is exempt from the type-to-search conflict entirely.
-        let index = index_with("panelmap dock <C-x><C-f> godotvim.item.next");
+        let index = index_with("panelmap dock <C-x><C-f> godothelix.item.next");
         let reg = registry();
         let p = path("dock", TREE);
         let mut pending = Pending::default();
@@ -1349,6 +1353,6 @@ mod tests {
             SeqStep::Buffered
         );
         let step = press(&mut pending, &index, &reg, &p, ctrl('f'));
-        assert_eq!(ran(&step), Some("godotvim.item.next"));
+        assert_eq!(ran(&step), Some("godothelix.item.next"));
     }
 }

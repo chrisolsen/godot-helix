@@ -42,10 +42,9 @@ do nothing, because they use an API Godot added in 4.6.
 ## Installation
 
 The addon folder is `addons/godot_helix/` and the plugin is listed as
-**GodotHelix**. Its settings live under **Editor Settings > Plugins >
-GodotVim**, the name they had before GodotHelix, so existing settings carry
-over. Coming from GodotVim, remove the old copy first: see
-[docs/UPGRADING.md](docs/UPGRADING.md).
+**GodotHelix**; its settings are under **Editor Settings > Plugins >
+GodotHelix**. Coming from GodotVim, remove the old copy first and your
+settings move over on the first start: see [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ### From the Godot asset library
 
@@ -186,13 +185,13 @@ g = { q = ":wq" }                                   # add to the g menu
 j = { k = "normal_mode" }                           # jk leaves Insert mode
 
 [panel."dock.filesystem"]
-n = "godotvim.fs.create"                            # keys outside the editor
+n = "godothelix.fs.create"                            # keys outside the editor
 a = false                                           # remove a shipped binding
 ```
 
 Exactly one file is read, the first one found:
 
-1. **Editor Settings > Plugins > GodotVim > Mapping > Config File Path**, if
+1. **Editor Settings > Plugins > GodotHelix > Mapping > Config File Path**, if
    you set it
 2. `res://.godot-helix.toml`, committed with the project
 3. `user://godot-helix.toml`, in the project's user data folder
@@ -215,7 +214,7 @@ GodotHelix is a native extension, so it ships restrictive:
 - File access is **ProjectOnly**. `:w {path}` and `:open` stay inside `res://`
   and `user://`.
 - A `res://.godot-helix.toml` committed to the project is **Sandboxed**
-  (**Security > Project Vimrc**): its remaps to `:` command lines, such as
+  (**Security > Project Config**): its remaps to `:` command lines, such as
   `":run"`, and its `[panel]` bindings are dropped and listed in Output. `Disabled` skips the file;
   `Trusted` loads all of it.
 
@@ -291,7 +290,7 @@ are in [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Troubleshooting
 
-Settings live under **Editor Settings > Plugins > GodotVim**.
+Settings live under **Editor Settings > Plugins > GodotHelix**.
 
 | Problem | What to check |
 |---------|---------------|
@@ -301,8 +300,8 @@ Settings live under **Editor Settings > Plugins > GodotVim**.
 | A Ctrl key does Helix's thing, not Godot's | Helix binds `C-s`, `C-c`, `C-a`, `C-x`, `C-f`, `C-b`, `C-u`, `C-d`, `C-i` and `C-o` in Normal mode. Remap the key in `[keys.normal]`, for example `"C-s" = ":w"`, or list it in Passthrough Keys. |
 | A key works on QWERTY but not for you | Layout matters. In `[panel]` tables the `physical` flag matches the US-QWERTY key position; without it the binding follows the character your layout produces. |
 | A dock or panel key does nothing | Run `:panelmap` with no argument from the script editor. It lists every live binding by surface (`dock`, `dock.filesystem`, `panel`, and so on) plus every `[panel]` entry that was rejected and why. `:panelmap {key}` answers for the script editor only, because `:` only works there. |
-| `config.toml` changes do nothing | Run `:config-reload` after saving; nothing watches the file. Only one file is read: if **Mapping > Config File Path** is set it wins, and `res://.godot-helix.toml` wins over `user://godot-helix.toml`. If **Security > Project Vimrc** is `Disabled`, a project file is skipped. Problems are listed in Output. |
-| Remaps in a committed config are dropped | Under the default `Sandbox` policy, remaps in `res://.godot-helix.toml` to `:` command lines (`":run"`, `":w"`) are dropped and listed in Output. Remaps to command names still load. Put such remaps in a file you name in Config File Path, or set **Security > Project Vimrc** to `Trusted` for a project you trust. |
+| `config.toml` changes do nothing | Run `:config-reload` after saving; nothing watches the file. Only one file is read: if **Mapping > Config File Path** is set it wins, and `res://.godot-helix.toml` wins over `user://godot-helix.toml`. If **Security > Project Config** is `Disabled`, a project file is skipped. Problems are listed in Output. |
+| Remaps in a committed config are dropped | Under the default `Sandbox` policy, remaps in `res://.godot-helix.toml` to `:` command lines (`":run"`, `":w"`) are dropped and listed in Output. Remaps to command names still load. Put such remaps in a file you name in Config File Path, or set **Security > Project Config** to `Trusted` for a project you trust. |
 | The cursor does not render | The overlay uses a GLSL shader. Set **Cursor > Enabled** to `false` to fall back to Godot's caret. |
 | macOS: held keys do not repeat | macOS's Press and Hold accent picker interferes. Run `defaults write org.godotengine.godot ApplePressAndHoldEnabled -bool false` in Terminal and restart Godot. |
 | The keys work in the shader editor | Intentional: GodotHelix attaches to every `CodeEdit` in the editor. `:w`, `:wq` and `:x` stop there with `E382` instead of saving, because they save the script editor's current script; save a shader with the Shader Editor's own Save. |

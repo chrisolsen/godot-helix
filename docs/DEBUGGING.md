@@ -22,8 +22,7 @@ trace  =  per-keystroke, per-frame, per-effect
 
 ### How to enable
 
-In Godot: **Editor → Editor Settings → Plugins → GodotVim → Log Level** (the
-settings keep their GodotVim name). Set to `Debug` for bug reports, `Trace`
+In Godot: **Editor → Editor Settings → Plugins → GodotHelix → Log Level**. Set to `Debug` for bug reports, `Trace`
 to see every key. Logs appear in Godot's
 **Output** panel (bottom dock).
 

@@ -72,17 +72,17 @@ pub(crate) static DOCK: SurfaceSpec = SurfaceSpec {
 /// `<CR>` and `<Esc>` do not — a named key never receives one, so flagging
 /// them would be inert at best and misleading at worst.
 const DEFAULTS: &str = "\
-panelmap <physical> dock h godotvim.item.collapse
-panelmap <physical> dock j godotvim.item.next
-panelmap <physical> dock k godotvim.item.prev
-panelmap <physical> dock l godotvim.item.expand
-panelmap <physical> dock / godotvim.dock.search
-panelmap dock <CR> godotvim.item.activate
-panelmap dock <Esc> godotvim.focus.editor
+panelmap <physical> dock h godothelix.item.collapse
+panelmap <physical> dock j godothelix.item.next
+panelmap <physical> dock k godothelix.item.prev
+panelmap <physical> dock l godothelix.item.expand
+panelmap <physical> dock / godothelix.dock.search
+panelmap dock <CR> godothelix.item.activate
+panelmap dock <Esc> godothelix.focus.editor
 ";
 
 pub(crate) const PROVIDER: Provider = Provider {
-    tag: "godotvim.dock",
+    tag: "godothelix.dock",
     surfaces: &[&DOCK],
     // Verbs stayed in `specs::SHIPPED` when P2 extracted them; see `Provider`.
     actions: &[],

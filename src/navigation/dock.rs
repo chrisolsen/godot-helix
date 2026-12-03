@@ -57,7 +57,7 @@ pub(crate) enum DockKind {
 /// hand-maintained lists over the same three widget classes — can be held to
 /// one agreement property without a Godot runtime. A class in one and not the
 /// other manufactures a silent dead key: `Caps` grants `VNAV`, so `:panelmap`
-/// reports `godotvim.item.next` as eligible, and then `dock_kind_of` answers
+/// reports `godothelix.item.next` as eligible, and then `dock_kind_of` answers
 /// `None` and the body declines.
 pub(crate) fn dock_kind_for(is_class: impl Fn(&str) -> bool) -> Option<DockKind> {
     if is_class("Tree") {
@@ -81,7 +81,7 @@ pub(crate) fn dock_kind_of(control: &Gd<Control>) -> Option<DockKind> {
 
 /// Leave a dock's filter box, keeping the filter text.
 ///
-/// The executor behind `godotvim.search.accept`, reached from the `searchbox`
+/// The executor behind `godothelix.search.accept`, reached from the `searchbox`
 /// surface by `<CR>` and `<Esc>` — both of which tolerate Shift, which is why
 /// those two rules and only those two carry the `<shift>` flag.
 ///

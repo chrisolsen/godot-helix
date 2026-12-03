@@ -388,10 +388,10 @@ mod tests {
             "   ",
             "\" a comment",
             "set number",
-            "nnoremap <leader>ff <Action>(godotvim.fs.create)",
+            "nnoremap <leader>ff <Action>(godothelix.fs.create)",
             "let mapleader = \" \"",
             // A near-miss on the verb must NOT be claimed as a panel line...
-            "panelmapping dock j godotvim.item.next",
+            "panelmapping dock j godothelix.item.next",
         ] {
             assert_eq!(parse_panel_line(line), Ok(None), "'{line}'");
         }
@@ -427,7 +427,7 @@ mod tests {
     #[test]
     fn the_shipped_panel_line_parses_exactly_as_documented() {
         // §6.4 example 1, byte for byte.
-        let m = map("panelmap <physical> <void> <norepeat> panel <C-h> godotvim.focus.left");
+        let m = map("panelmap <physical> <void> <norepeat> panel <C-h> godothelix.focus.left");
         assert_eq!(
             m.flags,
             Flags {
@@ -439,27 +439,27 @@ mod tests {
         );
         assert_eq!(m.surface, "panel");
         assert_eq!(m.lhs, vec![KeyEvent::new(Key::Char('h'), Modifiers::CTRL)]);
-        assert_eq!(m.target, TargetSpec::Action("godotvim.focus.left".into()));
+        assert_eq!(m.target, TargetSpec::Action("godothelix.focus.left".into()));
         assert!(m.params.is_empty());
     }
 
     #[test]
     fn flags_are_order_independent() {
-        let a = map("panelmap <void> <physical> dock j godotvim.item.next");
-        let b = map("panelmap <physical> <void> dock j godotvim.item.next");
+        let a = map("panelmap <void> <physical> dock j godothelix.item.next");
+        let b = map("panelmap <physical> <void> dock j godothelix.item.next");
         assert_eq!(a, b);
     }
 
     #[test]
     fn a_line_with_no_flags_at_all_parses() {
-        let m = map("panelmap prompt <Esc> godotvim.focus.editor");
+        let m = map("panelmap prompt <Esc> godothelix.focus.editor");
         assert_eq!(m.flags, Flags::default());
         assert_eq!(m.lhs, vec![KeyEvent::new(Key::Escape, Modifiers::NONE)]);
     }
 
     #[test]
     fn leading_and_inner_whitespace_is_tolerated() {
-        let m = map("   panelmap   <shift>   searchbox   <CR>   godotvim.search.accept  ");
+        let m = map("   panelmap   <shift>   searchbox   <CR>   godothelix.search.accept  ");
         assert!(m.flags.shift);
         assert_eq!(m.surface, "searchbox");
         assert_eq!(m.lhs, vec![KeyEvent::new(Key::Enter, Modifiers::NONE)]);
@@ -467,7 +467,7 @@ mod tests {
 
     #[test]
     fn a_multi_key_sequence_parses_as_a_sequence() {
-        let m = map("panelmap dock.filesystem dd godotvim.fs.delete");
+        let m = map("panelmap dock.filesystem dd godothelix.fs.delete");
         assert_eq!(m.lhs, vec![ch('d'), ch('d')]);
     }
 
@@ -477,7 +477,7 @@ mod tests {
         // dead on arrival — the runtime never delivers Char('r')+SHIFT.
         for spelling in ["<S-r>", "<S-R>", "R"] {
             let m = map(&format!(
-                "panelmap dock.filesystem {spelling} godotvim.fs.refresh"
+                "panelmap dock.filesystem {spelling} godothelix.fs.refresh"
             ));
             assert_eq!(m.lhs, vec![ch('R')], "{spelling}");
         }
@@ -488,8 +488,8 @@ mod tests {
     #[test]
     fn the_three_target_forms_are_recognized() {
         assert_eq!(
-            map("panelmap dock j godotvim.item.next").target,
-            TargetSpec::Action("godotvim.item.next".into())
+            map("panelmap dock j godothelix.item.next").target,
+            TargetSpec::Action("godothelix.item.next".into())
         );
         assert_eq!(
             map("panelmap dock.filesystem <C-h> native").target,
@@ -537,7 +537,7 @@ mod tests {
         // A surface id can never start with `<`, so this is decidable. If it
         // were not, `<physicl>` would become a surface nobody declared and the
         // rule would be silently dead.
-        let e = err("panelmap <physicl> dock j godotvim.item.next");
+        let e = err("panelmap <physicl> dock j godothelix.item.next");
         assert_eq!(e, PanelParseError::UnknownFlag("<physicl>".into()));
         assert!(e.to_string().contains("<physical>"), "{e}");
     }
@@ -545,7 +545,7 @@ mod tests {
     #[test]
     fn a_repeated_flag_is_rejected() {
         assert_eq!(
-            err("panelmap <void> <void> dock j godotvim.item.next"),
+            err("panelmap <void> <void> dock j godothelix.item.next"),
             PanelParseError::DuplicateFlag("<void>".into())
         );
     }
@@ -556,7 +556,7 @@ mod tests {
         // config by construction. A `<yield>` flag would reintroduce exactly
         // the editor/panel duplication the surface plane removed.
         assert!(matches!(
-            err("panelmap <yield> panel <C-h> godotvim.focus.left"),
+            err("panelmap <yield> panel <C-h> godothelix.focus.left"),
             PanelParseError::UnknownFlag(_)
         ));
     }
@@ -576,7 +576,7 @@ mod tests {
             assert!(!is_valid_surface_id(id), "{id}");
         }
         assert_eq!(
-            err("panelmap Dock j godotvim.item.next"),
+            err("panelmap Dock j godothelix.item.next"),
             PanelParseError::BadSurface("Dock".into())
         );
     }
@@ -588,7 +588,7 @@ mod tests {
         // §6.8: `<S-1>` is `!` on US and `+` on DE, so the binding could never
         // fire. Failing at load with "write the literal character" beats
         // accepting a key that silently does nothing.
-        let e = err("panelmap dock <S-1> godotvim.item.next");
+        let e = err("panelmap dock <S-1> godothelix.item.next");
         assert_eq!(e, PanelParseError::Lhs(LhsError::UnspellableShift('1')));
         assert!(e.to_string().contains("write the literal character"), "{e}");
     }
@@ -597,16 +597,16 @@ mod tests {
     fn a_nine_key_left_hand_side_is_rejected() {
         // MAX_KEY_SEQUENCE_LEN is 8; a longer LHS cannot round
         // trip through a KeySequence and would be silently truncated.
-        let e = err("panelmap dock abcdefghi godotvim.item.next");
+        let e = err("panelmap dock abcdefghi godothelix.item.next");
         assert_eq!(e, PanelParseError::Lhs(LhsError::TooLong(9)));
-        assert!(map("panelmap dock abcdefgh godotvim.item.next").lhs.len() == 8);
+        assert!(map("panelmap dock abcdefgh godothelix.item.next").lhs.len() == 8);
     }
 
     // ── Parameters ───────────────────────────────────────────────────
 
     #[test]
     fn parameters_parse_as_decimal_integers() {
-        let m = map("panelmap dock <C-d> godotvim.item.next count=10");
+        let m = map("panelmap dock <C-d> godothelix.item.next count=10");
         assert_eq!(m.params.count(), 10);
         let m = map("panelmap dock x a.b flag=1 depth=-3");
         assert_eq!(m.params.int("flag", 0), 1);
@@ -664,13 +664,13 @@ mod tests {
         // Runtime clamping alone would hide the typo.
         for n in [0, -1, 101, 1_000_000] {
             assert_eq!(
-                err(&format!("panelmap dock j godotvim.item.next count={n}")),
+                err(&format!("panelmap dock j godothelix.item.next count={n}")),
                 PanelParseError::CountOutOfRange(n),
                 "count={n}"
             );
         }
-        assert!(parse_panel_line("panelmap dock j godotvim.item.next count=100").is_ok());
-        assert!(parse_panel_line("panelmap dock j godotvim.item.next count=1").is_ok());
+        assert!(parse_panel_line("panelmap dock j godothelix.item.next count=100").is_ok());
+        assert!(parse_panel_line("panelmap dock j godothelix.item.next count=1").is_ok());
     }
 
     // ── panelunmap ───────────────────────────────────────────────────
@@ -688,12 +688,12 @@ mod tests {
 
     #[test]
     fn unmap_rejects_a_third_operand() {
-        // `panelunmap dock j godotvim.item.next` is a user writing `panelmap`
+        // `panelunmap dock j godothelix.item.next` is a user writing `panelmap`
         // by muscle memory. Accepting and ignoring the tail would remove a
         // binding they meant to add.
         assert_eq!(
-            err("panelunmap dock j godotvim.item.next"),
-            PanelParseError::TrailingOperand("godotvim.item.next".into())
+            err("panelunmap dock j godothelix.item.next"),
+            PanelParseError::TrailingOperand("godothelix.item.next".into())
         );
     }
 

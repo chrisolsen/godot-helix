@@ -11,8 +11,8 @@
 //! j = { k = "normal_mode" }                     # `jk` leaves Insert mode
 //!
 //! [panel."dock.filesystem"]
-//! a = "godotvim.fs.create"
-//! "C-r" = { action = "godotvim.fs.rename", flags = ["norepeat"] }
+//! a = "godothelix.fs.create"
+//! "C-r" = { action = "godothelix.fs.rename", flags = ["norepeat"] }
 //! d = false                                     # remove a default binding
 //! ```
 //!
@@ -354,7 +354,7 @@ x = "yank"
 
     #[test]
     fn sandbox_drops_panel_bindings() {
-        let (config, report) = parse("[panel.dock]\nd = \"godotvim.fs.delete\"\n", true);
+        let (config, report) = parse("[panel.dock]\nd = \"godothelix.fs.delete\"\n", true);
         assert!(config.panel_lines.is_empty());
         assert_eq!(report.lines.len(), 1);
     }
@@ -364,20 +364,19 @@ x = "yank"
         let (config, report) = parse(
             r#"
 [panel."dock.filesystem"]
-a = "godotvim.fs.create"
-"C-r" = { action = "godotvim.fs.rename", flags = ["norepeat"], params = { count = 2 } }
-"g g" = "godotvim.item.first"
+a = "godothelix.fs.create"
+"C-r" = { action = "godothelix.fs.rename", flags = ["norepeat"], params = { count = 2 } }
+"g g" = "godothelix.item.first"
 d = false
 "#,
             false,
         );
         assert_eq!(report, LoadReport::default());
         let lines: Vec<&str> = config.panel_lines.iter().map(|(_, l)| l.as_str()).collect();
-        assert!(lines.contains(&"panelmap dock.filesystem a godotvim.fs.create"));
-        assert!(
-            lines.contains(&"panelmap <norepeat> dock.filesystem <C-r> godotvim.fs.rename count=2")
-        );
-        assert!(lines.contains(&"panelmap dock.filesystem gg godotvim.item.first"));
+        assert!(lines.contains(&"panelmap dock.filesystem a godothelix.fs.create"));
+        assert!(lines
+            .contains(&"panelmap <norepeat> dock.filesystem <C-r> godothelix.fs.rename count=2"));
+        assert!(lines.contains(&"panelmap dock.filesystem gg godothelix.item.first"));
         assert!(lines.contains(&"panelunmap dock.filesystem d"));
     }
 

@@ -43,7 +43,7 @@ pub(crate) enum HostRequest {
     GotoDefinition,
     ShowDocumentation,
     /// A Godot editor shortcut by path (`editor/quick_open`), or one of the
-    /// plugin's registry actions by id (`godotvim.focus.left`).
+    /// plugin's registry actions by id (`godothelix.focus.left`).
     RunAction {
         name: String,
     },
@@ -137,11 +137,11 @@ pub(crate) fn execute(
             let request_id = id;
             let repeat = 1;
             // Link 0: the plugin's own action registry. Probed first so
-            // `:action godotvim.fs.refresh` and `<Action>(godotvim.fs.create)`
+            // `:action godothelix.fs.refresh` and `<Action>(godothelix.fs.create)`
             // reach the same ActionSpec a panel key would.
             //
             // The split is on the dot: action ids are dotted and slash-free
-            // (`godotvim.fs.create`), Godot's editor-shortcut paths are
+            // (`godothelix.fs.create`), Godot's editor-shortcut paths are
             // slash-bearing (`filesystem_dock/delete`). Anything dotted is
             // ours, so a shortcut path can never be shadowed.
             //

@@ -35,7 +35,7 @@
 //!   the popup keys would silently die in exactly the layout power users pick.
 //! - `_input` runs **outside the IME guard**. `handle_gui_input_impl` cancels
 //!   or defers to an active preedit before any key is interpreted; a CJK user
-//!   composing a word would have `<CR>` stolen by `godotvim.completion.confirm`
+//!   composing a word would have `<CR>` stolen by `godothelix.completion.confirm`
 //!   mid-composition.
 //! - The third routing state, "engine skipped, event deliberately NOT
 //!   consumed", is a `gui_input` fact: it is what Up/Down need so `CodeEdit`
@@ -52,8 +52,8 @@
 //! row wins over Godot:
 //!
 //! ```vim
-//! panelmap   editor.completion <C-j>   godotvim.completion.next
-//! panelmap   editor.completion <C-l>   godotvim.completion.confirm replace=1
+//! panelmap   editor.completion <C-j>   godothelix.completion.next
+//! panelmap   editor.completion <C-l>   godothelix.completion.confirm replace=1
 //! ```
 
 use crate::actions::action::{ActionCtx, ActionSpec, CompletionOps};
@@ -107,8 +107,8 @@ pub(crate) static EDITOR_COMPLETION: SurfaceSpec = SurfaceSpec {
 /// The popup, or a declination.
 ///
 /// `None` means this transport lends no popup — `:action
-/// godotvim.completion.confirm` from the command line, or a `panelmap panel
-/// <C-y> godotvim.completion.confirm` the user wrote by mistake. Declining is
+/// godothelix.completion.confirm` from the command line, or a `panelmap panel
+/// <C-y> godothelix.completion.confirm` the user wrote by mistake. Declining is
 /// the only honest answer: there is nothing to confirm.
 fn ops<'c, 'a>(cx: &'c mut ActionCtx<'a>) -> Option<&'c mut (dyn CompletionOps + 'a)> {
     cx.completion()
@@ -128,7 +128,7 @@ fn wrap(index: i32, count: i32) -> Option<i32> {
 }
 
 pub(crate) static TRIGGER: ActionSpec = ActionSpec {
-    id: "godotvim.completion.trigger",
+    id: "godothelix.completion.trigger",
     desc: "Completion: open the popup",
     // No capability: opening the popup is exactly what must work with none
     // up. The gate this verb used to ask, `is_code_completion_enabled()`, is
@@ -153,7 +153,7 @@ pub(crate) static TRIGGER: ActionSpec = ActionSpec {
 };
 
 pub(crate) static NEXT: ActionSpec = ActionSpec {
-    id: "godotvim.completion.next",
+    id: "godothelix.completion.next",
     desc: "Completion: next candidate, opening the popup if closed",
     requires: Caps::empty(),
     host_invocable: false,
@@ -178,7 +178,7 @@ pub(crate) static NEXT: ActionSpec = ActionSpec {
 };
 
 pub(crate) static PREV: ActionSpec = ActionSpec {
-    id: "godotvim.completion.prev",
+    id: "godothelix.completion.prev",
     desc: "Completion: previous candidate, opening the popup if closed",
     requires: Caps::empty(),
     host_invocable: false,
@@ -228,7 +228,7 @@ fn live_popup<'c, 'a>(cx: &'c mut ActionCtx<'a>) -> Option<&'c mut (dyn Completi
 }
 
 pub(crate) static CONFIRM: ActionSpec = ActionSpec {
-    id: "godotvim.completion.confirm",
+    id: "godothelix.completion.confirm",
     desc:
         "Completion: accept the selected candidate (replace=1 also overwrites the rest of the word)",
     // THE load-bearing line of this file, replacing the declination that
@@ -251,7 +251,7 @@ pub(crate) static CONFIRM: ActionSpec = ActionSpec {
 };
 
 pub(crate) static DISMISS: ActionSpec = ActionSpec {
-    id: "godotvim.completion.dismiss",
+    id: "godothelix.completion.dismiss",
     desc: "Completion: close the popup, keeping insert mode",
     requires: Caps::POPUP,
     host_invocable: false,
@@ -261,7 +261,7 @@ pub(crate) static DISMISS: ActionSpec = ActionSpec {
     // binds no `<Esc>`, so one press still exits Insert through the engine
     // and `handle_set_mode` cancels the popup on Normal entry; the two-stage
     // Escape is one unflagged binding:
-    // `panelmap editor.completion <Esc> godotvim.completion.dismiss`.
+    // `panelmap editor.completion <Esc> godothelix.completion.dismiss`.
     run: |cx| {
         let Some(ops) = live_popup(cx) else {
             return Outcome::Declined;
@@ -272,7 +272,7 @@ pub(crate) static DISMISS: ActionSpec = ActionSpec {
 };
 
 pub(crate) static NAVIGATE: ActionSpec = ActionSpec {
-    id: "godotvim.completion.navigate",
+    id: "godothelix.completion.navigate",
     desc: "Completion: hand this key to CodeEdit's own popup handling",
     requires: Caps::POPUP,
     host_invocable: false,
@@ -311,14 +311,14 @@ const ACTIONS: &[&ActionSpec] = &[&TRIGGER, &NEXT, &PREV, &CONFIRM, &DISMISS, &N
 /// is up; with none, `POPUP` misses and the key goes on to the editor, like
 /// `CopyCharBelow` run exactly as before.
 const DEFAULTS: &str = "\
-panelmap editor.completion <C-n> godotvim.completion.next
-panelmap editor.completion <C-p> godotvim.completion.prev
-panelmap editor.completion <C-y> godotvim.completion.confirm
-panelmap editor.completion <C-e> godotvim.completion.dismiss
+panelmap editor.completion <C-n> godothelix.completion.next
+panelmap editor.completion <C-p> godothelix.completion.prev
+panelmap editor.completion <C-y> godothelix.completion.confirm
+panelmap editor.completion <C-e> godothelix.completion.dismiss
 ";
 
 pub(crate) const PROVIDER: Provider = Provider {
-    tag: "godotvim.completion",
+    tag: "godothelix.completion",
     surfaces: &[&EDITOR_COMPLETION],
     actions: ACTIONS,
     defaults: DEFAULTS,
@@ -568,8 +568,8 @@ mod tests {
         use crate::actions::resolve::{Resolution, Stop};
         let index = crate::actions::bind::builtin_index(&crate::actions::specs::registry());
         let rows = [
-            ("<C-y>", "godotvim.completion.confirm"),
-            ("<C-e>", "godotvim.completion.dismiss"),
+            ("<C-y>", "godothelix.completion.confirm"),
+            ("<C-e>", "godothelix.completion.dismiss"),
         ];
         for (notation, verb) in rows {
             assert_eq!(
@@ -628,8 +628,8 @@ mod tests {
 
     #[test]
     fn every_verb_declines_on_a_transport_that_lends_no_popup() {
-        // `:action godotvim.completion.confirm` from the command line, and any
-        // `panelmap panel <C-y> godotvim.completion.confirm` a user writes.
+        // `:action godothelix.completion.confirm` from the command line, and any
+        // `panelmap panel <C-y> godothelix.completion.confirm` a user writes.
         // There is no popup to act on, so every one of them must decline
         // rather than consume.
         let mut effects = Vec::new();
@@ -761,7 +761,7 @@ mod tests {
 
     #[test]
     fn no_widget_capability_reaches_the_overlay() {
-        // Grants-only caps are what keep `godotvim.search.accept`
+        // Grants-only caps are what keep `godothelix.search.accept`
         // (requires: Caps::TEXTENTRY) permanently gated on this surface,
         // rather than merely unlikely: the control under the caret IS a
         // TextEdit, and an anchored path would grant TEXTENTRY.
@@ -839,7 +839,7 @@ mod tests {
         // `:panelmap`, and do nothing here.
         use crate::actions::resolve::{dispose, Resolution};
         let index =
-            index_with("panelmap <void> editor.completion <Esc> godotvim.completion.dismiss");
+            index_with("panelmap <void> editor.completion <Esc> godothelix.completion.dismiss");
         let Resolution::Run { candidates, .. } = resolve_overlay(&index, "<Esc>", &popup_facts(1))
         else {
             panic!("the void rule must resolve with the popup open");
@@ -860,7 +860,7 @@ mod tests {
     fn a_norepeat_rule_consumes_an_echo_without_running() {
         use crate::actions::resolve::{dispose, Resolution};
         let index =
-            index_with("panelmap <norepeat> editor.completion <C-n> godotvim.completion.next");
+            index_with("panelmap <norepeat> editor.completion <C-n> godothelix.completion.next");
         let Resolution::Run { candidates, .. } = resolve_overlay(&index, "<C-n>", &popup_facts(0))
         else {
             panic!("the norepeat rule must resolve");
@@ -884,7 +884,7 @@ mod tests {
         // `dispatch_overlay` clones them into the ctx.
         use crate::actions::resolve::Resolution;
         let index =
-            index_with("panelmap editor.completion <C-y> godotvim.completion.confirm replace=1");
+            index_with("panelmap editor.completion <C-y> godothelix.completion.confirm replace=1");
         let Resolution::Run { candidates, .. } = resolve_overlay(&index, "<C-y>", &popup_facts(0))
         else {
             panic!("the parameterised rule must resolve");
@@ -942,7 +942,7 @@ mod tests {
         for spec in ACTIONS {
             assert!(!spec.host_invocable, "{}", spec.id);
             assert!(
-                spec.id.starts_with("godotvim.completion."),
+                spec.id.starts_with("godothelix.completion."),
                 "{} escapes this provider's namespace",
                 spec.id
             );
@@ -1009,7 +1009,7 @@ mod tests {
             crate::actions::keys::parse_lhs("<C-@>").expect("parses"),
             vec![KeyEvent::new(Key::Char('@'), Modifiers::CTRL)]
         );
-        let index = index_with("panelmap editor.completion <C-@> godotvim.completion.trigger");
+        let index = index_with("panelmap editor.completion <C-@> godothelix.completion.trigger");
         assert!(matches!(
             resolve_overlay(&index, "<C-@>", &popup_facts(-1)),
             crate::actions::resolve::Resolution::Run { .. }
@@ -1030,7 +1030,7 @@ mod tests {
     fn the_lines_upgrading_says_to_delete_still_load() {
         use crate::actions::resolve::{CandidateTarget, Resolution, Stop};
         let index = index_with(
-            "panelmap editor.completion <CR> godotvim.completion.confirm require_selection=0\n\
+            "panelmap editor.completion <CR> godothelix.completion.confirm require_selection=0\n\
              panelunmap editor.completion <Tab>\n\
              panelunmap editor.completion <C-@>",
         );

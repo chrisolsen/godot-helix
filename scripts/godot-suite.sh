@@ -266,6 +266,9 @@ grep -vF "\"$W/" "$SETTINGS" > "$WORK/editor_settings.tres"
 merge_settings() {
   local tres=$1 txt=$2 key
   while IFS= read -r key; do
+    # GodotVim's keys are not registered any more; the plugin moves them to
+    # plugins/GodotHelix/ at startup, which the migrate-* cases check.
+    case "$key" in plugins/GodotVim/*) continue ;; esac
     grep -qxF "$key" "$WORK/setting-names.txt" || { echo "no editor setting $key"; return 1; }
   done < <(sed -n 's/^\([^#][^=]*[^ =]\) *=.*/\1/p' "$txt")
   awk -v txt="$txt" '

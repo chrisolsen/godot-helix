@@ -225,7 +225,7 @@ func _setting_names() -> Dictionary:
 func _check_settings(d: Dictionary, godot_only: bool) -> String:
 	var names := _setting_names()
 	for k in d:
-		if godot_only and str(k).begins_with("plugins/GodotVim/"):
+		if godot_only and str(k).begins_with("plugins/GodotHelix/"):
 			return "%s is a godot-helix setting: set it at startup through fixtures/<name>/config/settings.txt, or at run time through sets and <set:NAME>" % k
 		if not names.has(k):
 			return "no editor setting %s" % k

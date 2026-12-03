@@ -8,7 +8,7 @@
 //!
 //! It grants nothing. An earlier draft gave it a `PANEL` capability; that was a
 //! tautology — the root is on every non-`Barrier` path, so `requires: PANEL`
-//! could never fail — and the `godotvim.focus.*` actions carry
+//! could never fail — and the `godothelix.focus.*` actions carry
 //! `Caps::empty()` instead. Requiring nothing is exactly what lets cross-panel
 //! movement still fire when there is no focus owner at all.
 
@@ -47,14 +47,14 @@ pub(crate) static PANEL: SurfaceSpec = SurfaceSpec {
 /// line here is validated against the Helix keymap, and all four must
 /// come back clean.
 const DEFAULTS: &str = "\
-panelmap <physical> <void> <norepeat> panel <C-h> godotvim.focus.left
-panelmap <physical> <void> <norepeat> panel <C-j> godotvim.focus.down
-panelmap <physical> <void> <norepeat> panel <C-k> godotvim.focus.up
-panelmap <physical> <void> <norepeat> panel <C-l> godotvim.focus.right
+panelmap <physical> <void> <norepeat> panel <C-h> godothelix.focus.left
+panelmap <physical> <void> <norepeat> panel <C-j> godothelix.focus.down
+panelmap <physical> <void> <norepeat> panel <C-k> godothelix.focus.up
+panelmap <physical> <void> <norepeat> panel <C-l> godothelix.focus.right
 ";
 
 pub(crate) const PROVIDER: Provider = Provider {
-    tag: "godotvim.panel",
+    tag: "godothelix.panel",
     surfaces: &[&PANEL],
     // Verbs stayed in `specs::SHIPPED` when P2 extracted them; see `Provider`.
     actions: &[],

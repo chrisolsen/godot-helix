@@ -77,7 +77,7 @@ pub(crate) static EDITOR_INSERT: SurfaceSpec = SurfaceSpec {
 };
 
 pub(crate) const PROVIDER: Provider = Provider {
-    tag: "godotvim.editor",
+    tag: "godothelix.editor",
     surfaces: &[&EDITOR_NAV, &EDITOR_INSERT],
     // Verbs stayed in `specs::SHIPPED` when P2 extracted them; see `Provider`.
     actions: &[],
