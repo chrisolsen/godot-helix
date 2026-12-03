@@ -36,7 +36,7 @@ done
 
 [ -n "$GODOT_BIN" ] || { echo "no Godot binary: pass --godot or set GODOT" >&2; exit 2; }
 if [ -z "$LIB" ]; then
-  for cand in "${CARGO_TARGET_DIR:-$REPO/target}"/release/{libgodot_vim.so,libgodot_vim.dylib,godot_vim.dll}; do
+  for cand in "${CARGO_TARGET_DIR:-$REPO/target}"/release/{libgodot_helix.so,libgodot_helix.dylib,godot_helix.dll}; do
     [ -f "$cand" ] && { LIB="$cand"; break; }
   done
   [ -n "$LIB" ] || { echo "no library in ${CARGO_TARGET_DIR:-$REPO/target}/release/; build it or pass --lib" >&2; exit 2; }
@@ -56,7 +56,7 @@ fi
 PROJECT="$WORK/project"
 cp -r "$REPO/scripts/godot-smoke" "$PROJECT"
 "$REPO/scripts/assemble-addon.sh" --lib "$LIB" --out "$WORK/addon" >/dev/null
-cp -r "$WORK/addon/addons/godot_vim" "$PROJECT/addons/"
+cp -r "$WORK/addon/addons/godot_helix" "$PROJECT/addons/"
 
 LIMIT=()
 command -v timeout >/dev/null && LIMIT=(timeout -k 10 180)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Assemble a ready-to-copy addons/godot_vim/ folder.
+# Assemble a ready-to-copy addons/godot_helix/ folder.
 #
 # This is the one place the addon layout is defined. release.yml calls it to
 # build the published zip, and a person building from source calls it to get
@@ -16,16 +16,16 @@
 #   ./scripts/assemble-addon.sh --android       also build (unless --no-build)
 #                                               and stage the arm64 and x86_64
 #                                               Android libraries, as
-#                                               libgodot_vim.android.<arch>.so
+#                                               libgodot_helix.android.<arch>.so
 #                                               (docs/BUILDING.md has the NDK
 #                                               setup)
 #   ./scripts/assemble-addon.sh --out DIR       stage into DIR (default: dist/)
 #   ./scripts/assemble-addon.sh --version vX.Y.Z
-#                                               wrap in godot-vim-vX.Y.Z/ and
+#                                               wrap in godot-helix-vX.Y.Z/ and
 #                                               rewrite media links to that
 #                                               tag (release layout)
 #
-# Output: <out>/addons/godot_vim/ (or <out>/godot-vim-<version>/addons/godot_vim/
+# Output: <out>/addons/godot_helix/ (or <out>/godot-helix-<version>/addons/godot_helix/
 # with --version). Copy the addons/ folder into a Godot project.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -51,7 +51,7 @@ if [ ${#LIBS[@]} -eq 0 ]; then
   # Whichever of the three this platform produced. --target builds land under
   # target/<triple>/release/, which a plain build never creates; that is why
   # this looks in target/release/ only and CI passes --lib explicitly.
-  for cand in target/release/libgodot_vim.so target/release/godot_vim.dll target/release/libgodot_vim.dylib; do
+  for cand in target/release/libgodot_helix.so target/release/godot_helix.dll target/release/libgodot_helix.dylib; do
     [ -f "$cand" ] && LIBS+=("$cand")
   done
   if [ ${#LIBS[@]} -eq 0 ] && [ "$ANDROID" = 0 ]; then
@@ -67,7 +67,7 @@ for lib in ${LIBS[@]+"${LIBS[@]}"}; do
   STAGED+=("$lib:$(basename "$lib")")
 done
 
-# An Android build is libgodot_vim.so too, so it takes the name the
+# An Android build is libgodot_helix.so too, so it takes the name the
 # .gdextension gives it rather than overwriting the Linux library.
 if [ "$ANDROID" = 1 ]; then
   for pair in aarch64-linux-android:arm64 x86_64-linux-android:x86_64; do
@@ -75,9 +75,9 @@ if [ "$ANDROID" = 1 ]; then
     if [ "$BUILD" = 1 ]; then
       cargo build --release --locked --target "$triple"
     fi
-    lib="target/$triple/release/libgodot_vim.so"
+    lib="target/$triple/release/libgodot_helix.so"
     [ -f "$lib" ] || { echo "no Android library at $lib; see docs/BUILDING.md" >&2; exit 1; }
-    STAGED+=("$lib:libgodot_vim.android.${pair##*:}.so")
+    STAGED+=("$lib:libgodot_helix.android.${pair##*:}.so")
   done
 fi
 
@@ -91,24 +91,24 @@ fi
 # Library's "Ignore asset root" (default checked) strips that wrapper and
 # places addons/ at the project root.
 if [ -n "$VERSION" ]; then
-  STAGE="$OUT/godot-vim-$VERSION"
+  STAGE="$OUT/godot-helix-$VERSION"
 else
   STAGE="$OUT"
 fi
-ADDON="$STAGE/addons/godot_vim"
+ADDON="$STAGE/addons/godot_helix"
 rm -rf "$STAGE"
 mkdir -p "$ADDON/bin" "$ADDON/docs"
 
-cp addons/godot_vim/plugin.cfg addons/godot_vim/godot_vim.gd addons/godot_vim/godot_vim.gdextension "$ADDON/"
+cp addons/godot_helix/plugin.cfg addons/godot_helix/godot_helix.gd addons/godot_helix/godot_helix.gdextension "$ADDON/"
 for entry in "${STAGED[@]}"; do cp "${entry%:*}" "$ADDON/bin/${entry##*:}"; done
 
-# EVERYTHING ships INSIDE addons/godot_vim/, nothing beside it.
+# EVERYTHING ships INSIDE addons/godot_helix/, nothing beside it.
 #
 # This is not tidiness. Asset Library strips the wrapper root, so a file
 # sitting next to addons/ lands at the USER'S project root, and LICENSE and
 # README.md would overwrite theirs. An addon must be self-contained: drop the
 # folder in, delete the folder out, nothing else touched.
-cp LICENSE README.md .godot-vimrc.example "$ADDON/"
+cp LICENSE README.md .godot-helix.toml.example "$ADDON/"
 # docs/ is copied file by file rather than cp -r, so a future internal doc
 # landing in docs/ cannot silently ship to every user's project tree. Every
 # file listed here is one the README links to relatively; a doc the README

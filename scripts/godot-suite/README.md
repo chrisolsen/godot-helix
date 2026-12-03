@@ -1,7 +1,7 @@
 # Behaviour suite
 
 Real Godot editors, headless, typing real key events into the script and
-shader editors, with godot-vim loaded. Each case states what the buffer, the
+shader editors, with GodotHelix loaded. Each case states what the buffer, the
 caret, the status bar and the completion popup must look like afterwards, or
 says that they must match what vanilla Godot did with the same keys. CI runs
 it on every Godot version in its matrix; failures that are known are pinned
@@ -21,7 +21,7 @@ cargo build --release --locked
 |---|---|
 | `--godot BIN` | the Godot editor binary (or `GODOT=BIN`) |
 | `--lib FILE` | the library to test (default `target/release/` or `$CARGO_TARGET_DIR/release/`) |
-| `--addon DIR` | a ready `addons/godot_vim` folder instead, such as an unpacked release zip |
+| `--addon DIR` | a ready `addons/godot_helix` folder instead, such as an unpacked release zip |
 | `--only a,b` | these cases only; the pin check covers only them |
 | `--cases FILE` | an ad hoc case file, for exploring; same format |
 | `--jobs N` | editors at once (default 4, at most `nproc`); changes the time only |
@@ -78,14 +78,14 @@ runner reads `id`, `oracle` and `fixture` with grep.
 | `file` | `"gd"` | `"gd"` edits `main.gd` in the script editor, `"shader"` edits `t.gdshader` |
 | `line`, `row`, `col` | `"\t"`, 0, end of row | line form: `line` (may hold `\n`) goes inside `func _ready() -> void:` at line 4, followed by `\tpass`; snapshots count rows from line 4 and leave out the `\tpass` |
 | `text`, `caret` | | text form: the whole buffer and an absolute `[row, col]` |
-| `start` | `"normal"` | `"insert"`: godot-vim presses `a` (at the end of the line) or `i`, so typing starts in Insert at the same caret vanilla has |
-| `keys` | required | Vim notation, as a string or a list of strings |
+| `start` | `"normal"` | `"insert"`: the plugin run presses `a` (at the end of the line) or `i`, so typing starts in Insert at the same caret vanilla has |
+| `keys` | required | angle-bracket key notation (below), as a string or a list of strings |
 | `vkeys` | `keys` | the keys for vanilla, when they must differ; the `end` snapshot is then not compared with vanilla |
 | `gap_ms`, `settle_ms` | 120, 600 | wait after each key; length of `<wait>` |
-| `settings_before` | | Godot editor settings applied before the file opens; godot-vim keys are refused |
+| `settings_before` | | Godot editor settings applied before the file opens; the plugin's own keys (`plugins/GodotVim/...`) are refused |
 | `settings` | | Godot editor settings applied after setup, before the keys |
 | `shortcuts` | | Shortcuts overrides, `{"action": ["S-Tab"]}` |
-| `sets` | | named groups of settings for `<set:NAME>`; may hold godot-vim keys |
+| `sets` | | named groups of settings for `<set:NAME>`; may hold the plugin's keys |
 | `carets` | | extra carets `[[row, col]]`, as Alt+click adds them |
 | `fixture` | | a directory under `fixtures/` installed before the editor starts |
 | `delivery` | `"push"` | `"input"` sends keys through `Input.parse_input_event`, which also sets key state; the key takes effect a frame later. Mouse steps always go through `Input` |
@@ -108,9 +108,9 @@ A plain character types itself (US layout). `<CR>`, `<Esc>`, `<Tab>`,
 to `<F12>` are one key each, with `C-`, `S-`, `A-` and `M-` prefixes:
 `<C-v>`, `<S-Tab>`, `<C-Space>`. `keys.tsv` defines every key, and a cargo
 test checks that each row decodes to what its notation names. Anything that
-is not a key name is typed literally, as in Vim.
+is not a key name is typed literally.
 
-Harness steps, none of them a Vim key name:
+Harness steps, none of them a key name:
 
 | Step | Effect |
 |---|---|
@@ -118,8 +118,8 @@ Harness steps, none of them a Vim key name:
 | `<snap:NAME>` | take a snapshot |
 | `<confirm>` | `CodeEdit.confirm_code_completion()`, as a click on a popup row |
 | `<now>` | the next key goes out in the same frame as the step before it |
-| `<set:NAME>` | apply `sets[NAME]`, wait 90 frames, then notify every node of the change, as the Settings dialog does; `plugins/GodotVim/enabled` off and on runs godot-vim's disable and enable |
-| `<reopen>` | open `main.gd` again, as a double click in the FileSystem dock does, and wait for godot-vim to attach; later steps and snapshots use that tab (`gd` cases only) |
+| `<set:NAME>` | apply `sets[NAME]`, wait 90 frames, then notify every node of the change, as the Settings dialog does; `plugins/GodotVim/enabled` off and on runs the plugin's disable and enable |
+| `<reopen>` | open `main.gd` again, as a double click in the FileSystem dock does, and wait for the plugin to attach; later steps and snapshots use that tab (`gd` cases only) |
 | `<E-key>` | the key as a key-repeat event |
 | `<undo>`, `<redo>` | `CodeEdit.undo()`, `redo()`, as Edit > Undo and the context menu call them |
 | `<select:R1,C1,R2,C2>` | `CodeEdit.select()` from row R1, column C1 to the caret at row R2, column C2 |
@@ -158,17 +158,19 @@ after it is sent.
 | `dirty` | `get_version() != get_saved_version()`: what the tab's `(*)` shows | stated, and with vanilla when named in `compare` |
 | `selection` | `null` when nothing is selected, else Godot's selection mode (`none`, `shift`, `pointer`, `word`, `line`) and `[origin_row, origin_col, caret_row, caret_col]` per caret with a selection: `["none", [0, 5, 1, 6]]` | stated, and with vanilla when named in `compare` |
 
-A stated `mode` never passes on a message: when the bar shows "3 lines
-yanked" the reading is `null` and the case says so. State `bar` where a
+A stated `mode` is `NOR`, `INS` or `SEL`, read from bars such as `NOR`,
+`NOR (3 cursors)`, `NOR  g` and `recording @q INS`. It never passes on a
+message: when the bar shows "yanked 1 selection to register \"" the reading is
+`null` and the case says so. State `bar` where a
 message is the point. Option counts, node names, undo state and geometry
 are never recorded. `dirty` and `selection` are taken only in the cases that
 name them, so no other case's recording or digest changes.
 
 ## Expectations
 
-- **Stated** (`expect`, `by_godot`): Vim behaviour across Godot's edits,
-  history issues, godot-vim's own features. Written by hand and reviewed;
-  nobody runs Vim to produce them.
+- **Stated** (`expect`, `by_godot`): Helix behaviour across Godot's edits,
+  history issues, the plugin's own features. Written by hand and reviewed;
+  nobody runs Helix to produce them.
 - **Vanilla** (`oracle: "vanilla"`): where Godot decides, such as popup keys,
   pairs, Enter and indent. `--record` writes `vanilla/<godot>.jsonl`: a
   header (format, fps, root size, final settle, a hash of the template files
@@ -186,7 +188,7 @@ name them, so no other case's recording or digest changes.
 
 ```
 4.7.2-stable::issue34-race 9ef5d99c   # completion accepted in the same frame as the next key: ...
-4.5-stable::doc-k:log   # CanvasItem RID and ObjectDB instances leak at exit after K on 4.5; ...
+4.5-stable::doc-space-k:log   # CanvasItem RID and ObjectDB instances leak at exit after space k on 4.5; ...
 ```
 
 One line per Godot version, case and channel. The behaviour channel carries
@@ -220,18 +222,18 @@ case.
 
 | Path | Installed as |
 |---|---|
-| `res/` | files in the project root, such as `res://.godot-vimrc` (loaded under the Sandbox) |
-| `user/` | files in `user://`, such as the trusted `user://.godot-vimrc` |
+| `res/` | files in the project root, such as `res://.godot-helix.toml` (loaded under the Sandbox unless `config/settings.txt` says otherwise) |
+| `user/` | files in `user://`, such as `user://godot-helix.toml` |
 | `home/` | files in HOME |
 | `project.godot` | appended to the project's `project.godot`, such as an `[editor_overrides]` section |
-| `config/settings.txt` | `key = value` lines in Godot's text format, merged into the settings file; every key must be a registered setting. The way to set godot-vim's settings at startup |
-| `config/editor_settings.tres` | a whole settings file, only for `upgrade-*` cases; made once by an old release (`upgrade-textwidth`: godot-vim 1.8.0 on Godot 4.5-stable) |
+| `config/settings.txt` | `key = value` lines in Godot's text format, merged into the settings file; every key must be a registered setting. The way to set the plugin's settings at startup, such as `plugins/GodotVim/security/project_vimrc` |
+| `config/editor_settings.tres` | a whole settings file, replacing the one the warm-up wrote. The runner still supports it; no case uses one at present |
 
 ## Rules
 
 - A snapshot taken while a timer is pending stays at least 6 frames (100 ms)
   from the timer's end: Godot's popup opens 17 frames after the last key,
-  `timeoutlen` counts frames too. Results near a boundary move between
+  a panel sequence's `timeoutlen` counts frames too. Results near a boundary move between
   `--fixed-fps` and `--realtime`.
 - Waits are frames, not conditions, so a popup that opens too early fails.
 - Fresh editor per case; files are restored by copying the project, never by
@@ -259,19 +261,14 @@ the plugin's minimum is 4.5. An older patch keeps a row only while it alone
 exercises a workaround. Delete the old version's recording file and pin
 lines in the same change.
 
-The same change records Godot's undo history on the new version with
-`scripts/godot-undo-trace.sh --godot BIN --record`, which writes
-`scripts/godot-undo-trace/recorded/<godot>.txt`. A cargo test runs the same
-steps on `MockTextEdit` and fails where the mock reads differently from any
-recording; delete the old version's file with the rest.
-
 ## Earlier ids
 
 Cases ported from the earlier live harnesses, with the ids they had there:
-`P-` and `V-` from the Insert-mode suite; `a`, `b`, `c`, `d` and `s` from
-the `:source` sets, `vimrc` and `configpath` from the editor_overrides
-checks; the others from the completion set. Fast variants come from the old
-fast profile. A case named twice merges rows that were the same.
+`P-` from the Insert-mode suite, `configpath` from the editor_overrides
+checks, the others from the completion set. Fast variants come from the old
+fast profile. Cases that tested Vim behaviour (Visual block, `:source`,
+abbreviations, textwidth, Replace mode and the like) were removed with the
+Vim engine; the `helix-*` and `config-*` cases replace them.
 
 | Case | Earlier ids |
 |---|---|
@@ -279,10 +276,6 @@ fast profile. A case named twice merges rows that were the same.
 | `type-word-fast` | `P-type`, fast |
 | `enter-after-func` | `P-enter-func` |
 | `enter-after-func-fast` | `P-enter-func`, fast |
-| `enter-in-parens` | `P-enter-paren` |
-| `enter-in-braces` | `P-enter-brace` |
-| `enter-in-brackets` | `P-enter-bracket` |
-| `issue20-gd-typed` | `P-enter-typed-brace` |
 | `enter-after-todo` | `P-enter-todo` |
 | `enter-after-comment` | `P-enter-comment` |
 | `enter-mid-line` | `P-enter-mid` |
@@ -309,10 +302,7 @@ fast profile. A case named twice merges rows that were the same.
 | `tab-indent-spaces` | `P-tab-spaces` |
 | `stab-indent-spaces` | `P-stab-spaces` |
 | `bs-indent-spaces` | `P-bs-spaces` |
-| `home-first-column` | `P-home` |
 | `home-twice` | `P-home2` |
-| `shift-left` | `P-sleft` |
-| `shift-right` | `P-sright` |
 | `ctrl-bs` | `P-cbs` |
 | `ctrlz-typing` | `P-undo-run` |
 | `ctrlz-typing-fast` | `P-undo-run`, fast |
@@ -337,32 +327,7 @@ fast profile. A case named twice merges rows that were the same.
 | `comp-nodepath` | `P-comp-nodepath`, completion `10` |
 | `comp-accept-no-enter` | `P-comp-noenter` |
 | `comp-accept-no-enter-tab` | `P-comp-noenter-tab` |
-| `dot-insert` | `V-dot-insert` |
-| `count-insert` | `V-count-insert` |
-| `dot-pair` | `V-dot-pair` |
-| `dot-o` | `V-dot-o` |
-| `o-esc-indent` | `V-ai-strip` |
-| `dot-cw` | `V-dot-cw` |
-| `macro-insert` | `V-macro` |
-| `macro-accept-ctrl-y` | `V-macro-accept` |
-| `macro-accept-enter` | `V-macro-accept-cr` |
-| `jk-escape` | `V-jk` |
-| `jk-timeout` | `V-j-timeout` |
-| `abbrev-space` | `V-abbrev` |
-| `tw-comment` | `V-tw-comment` |
-| `tw-code` | `V-tw-code` |
-| `creg` | `V-creg` |
-| `ctrl-o-dd` | `V-co-dd` |
-| `cw` | `V-cw` |
-| `ctrl-u` | `V-cu` |
-| `ctrl-u-twice` | `V-cu2` |
-| `dot-replace` | `V-replace` |
-| `block-insert` | `V-block-I` |
-| `multicursor-gb` | `V-mc-gb` |
 | `multicursor-alt-click` | `V-mc-alt` |
-| `undo-insert-session` | `V-undo-session` |
-| `ctrlz-insert-session` | `V-ctrlz-session` |
-| `ctrl-n-popup` | `V-cn` |
 | `comp-down-early` | completion `2r` |
 | `comp-down-down-up` | completion `3` |
 | `comp-ctrl-n` | completion `4` |
@@ -377,7 +342,6 @@ fast profile. A case named twice merges rows that were the same.
 | `comp-down-stab` | completion `x5` |
 | `comp-pgdn-pgup` | completion `x8` |
 | `comp-accept-tab-only-enter` | completion `t1` |
-| `comp-accept-tab-only-enter-tab` | completion `t2` |
 | `comp-accept-tab-only-tab` | completion `t3` |
 | `comp-accept-tab-only-down-enter` | completion `t4` |
 | `comp-accept-tab-only-kenter` | completion `t5` |
@@ -390,68 +354,21 @@ fast profile. A case named twice merges rows that were the same.
 | `comp-old-defaults-senter-tail` | completion `r3` |
 | `comp-old-defaults-down-tab` | completion `r4` |
 | `comp-enter-before-delay` | completion `d1` |
-| `comp-esc-in-delay` | completion `d2` |
 | `comp-bs-closes` | completion `d4` |
 | `comp-query-at-once-enter` | completion `d5` |
 | `comp-bs-after-space` | completion `d6` |
-| `comp-esc-a-in-delay` | completion `d7` |
 | `comp-delay-short` | completion `d8` |
 | `comp-disabled-enter` | completion `d9` |
 | `comp-disabled-query` | completion `d10` |
-| `comp-ctrl-e-in-delay` | completion `d11` |
 | `comp-delay-long` | completion `d12` |
-| `comp-enter-dot` | completion `dot1` |
-| `comp-replace-dot` | completion `dot2` |
-| `comp-enter-macro` | completion `mac1` |
-| `comp-replace-macro` | completion `mac2` |
 | `comp-two-carets` | completion `m1` |
-| `comp-esc-open-next-frame` | completion `e15a` |
-| `comp-esc-in-delay-next-frame` | completion `e15b` |
-| `comp-esc-a-in-delay-next-frame` | completion `e15c` |
 | `comp-semicolon` | completion `e19` |
-| `comp-esc-open-shader` | completion `s15` |
 | `comp-semicolon-shader` | completion `s19` |
 | `comp-enter-shader` | completion `s1` |
 | `comp-query-at-once` | completion `q0` |
 | `jk-comp-enter` | completion `jk1` |
 | `jk-comp-ob-enter` | completion `jk2` |
-| `jk-comp-escape` | completion `jk3` |
 | `jk-comp-down-enter` | completion `jk4` |
-| `jk-comp-continue` | completion `jk5` |
 | `jk-comp-ob-tab` | completion `jk6` |
-| `comp-query-replace` | completion `q1` |
-| `comp-query-vreplace` | completion `q2` |
 | `comp-query-after-word` | completion `q3` |
-| `comp-replace-mode-enter` | completion `q4` |
-| `ctrl-at-inserts-last` | completion `q5` |
-| `vimrc-user-startup` | `s11` |
-| `source-unmapped` | `s6` |
-| `source-bare` | `a1`, `s1` |
-| `source-myvimrc` | `a2`, `s2` |
-| `source-res-file` | `a3`, `s3` |
-| `source-missing` | `a4`, `s4` |
-| `source-bang-file` | `a5`, `s5` |
-| `source-range` | `a6`, `s7` |
-| `source-bang-alone` | `a7`, `s8` |
-| `source-range-file` | `a8`, `s9` |
-| `source-comment` | `a9`, `s10` |
-| `source-user-file` | `a10` |
-| `source-home-refused` | `a11` |
-| `source-current-script` | `a12` |
-| `source-shader-tab` | `a13`, in the shader editor |
-| `source-panelmap` | `a14` |
-| `source-project-bare` | `b1` |
-| `source-project-colon-map` | `b2` |
-| `source-project-myvimrc` | `b3` |
-| `source-project-disabled` | `b4` |
-| `source-project-trusted` | `b5` |
-| `source-project-disabled-file` | `b6` |
-| `source-home-unrestricted` | `c1` |
-| `source-abs-project` | `c2` |
-| `source-dotdot-project` | `c3` |
-| `source-relative` | `c5` |
-| `source-project-cmd-map` | `d1` |
-| `source-project-home-map` | `d2` |
-| `source-project-bs-map` | `d3` |
-| `override-project-vimrc` | `vimrc` |
 | `override-config-path` | `configpath` |

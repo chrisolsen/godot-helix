@@ -92,7 +92,7 @@ pub(crate) struct Provider {
     /// [`ActionRegistry`]: crate::actions::action::ActionRegistry
     pub(crate) actions: &'static [&'static ActionSpec],
     /// Default bindings, written in **exactly the text a user types** and
-    /// parsed by exactly the same parser (`crate::config::panelmap`).
+    /// parsed by exactly the same parser (`crate::actions::panelmap`).
     ///
     /// That is the anti-drift device of the whole design. Defaults built by
     /// calling constructors directly could be expressed in a dialect the
@@ -211,7 +211,7 @@ mod tests {
     use crate::actions::caps::Caps;
     use crate::actions::surface::fixtures::*;
     use crate::actions::surface::{Anchor, ChainNode, FocusChain, Seal, SurfaceId};
-    use vim_core::primitives::{Mode, Operator, VisualType};
+    use crate::types::Mode;
 
     // ── The golden table ─────────────────────────────────────────────
     //
@@ -319,7 +319,7 @@ mod tests {
             },
             Case {
                 what: "attached CodeEdit in Visual char",
-                chain: editor_chain(Some(Mode::Visual(VisualType::Char))),
+                chain: editor_chain(Some(Mode::Select)),
                 ids: NAV,
                 caps: Caps::TEXTENTRY,
                 seal: Seal::Open,
@@ -327,7 +327,7 @@ mod tests {
             },
             Case {
                 what: "attached CodeEdit in Visual line",
-                chain: editor_chain(Some(Mode::Visual(VisualType::Line))),
+                chain: editor_chain(Some(Mode::Select)),
                 ids: NAV,
                 caps: Caps::TEXTENTRY,
                 seal: Seal::Open,
@@ -335,7 +335,7 @@ mod tests {
             },
             Case {
                 what: "attached CodeEdit in Visual block",
-                chain: editor_chain(Some(Mode::Visual(VisualType::Block))),
+                chain: editor_chain(Some(Mode::Select)),
                 ids: NAV,
                 caps: Caps::TEXTENTRY,
                 seal: Seal::Open,
@@ -343,7 +343,7 @@ mod tests {
             },
             Case {
                 what: "attached CodeEdit in Operator-pending",
-                chain: editor_chain(Some(Mode::OperatorPending(Operator::Delete))),
+                chain: editor_chain(Some(Mode::Normal)),
                 ids: NAV,
                 caps: Caps::TEXTENTRY,
                 seal: Seal::Open,
@@ -359,7 +359,7 @@ mod tests {
             },
             Case {
                 what: "attached CodeEdit in Replace",
-                chain: editor_chain(Some(Mode::Replace)),
+                chain: editor_chain(Some(Mode::Prompt)),
                 ids: INSERT,
                 caps: Caps::TEXTENTRY,
                 seal: Seal::Barrier,
@@ -367,7 +367,7 @@ mod tests {
             },
             Case {
                 what: "attached CodeEdit in Virtual replace",
-                chain: editor_chain(Some(Mode::VirtualReplace)),
+                chain: editor_chain(Some(Mode::Prompt)),
                 ids: INSERT,
                 caps: Caps::TEXTENTRY,
                 seal: Seal::Barrier,
@@ -375,7 +375,7 @@ mod tests {
             },
             Case {
                 what: "attached CodeEdit on the command line",
-                chain: editor_chain(Some(Mode::CommandLine)),
+                chain: editor_chain(Some(Mode::Prompt)),
                 ids: INSERT,
                 caps: Caps::TEXTENTRY,
                 seal: Seal::Barrier,
@@ -383,7 +383,7 @@ mod tests {
             },
             Case {
                 what: "attached CodeEdit in Select — insert-like on purpose",
-                chain: editor_chain(Some(Mode::Select(VisualType::Char))),
+                chain: editor_chain(Some(Mode::Prompt)),
                 ids: INSERT,
                 caps: Caps::TEXTENTRY,
                 seal: Seal::Barrier,
@@ -879,18 +879,18 @@ mod tests {
         // fail when a second one arrives with an overlapping predicate, which
         // is exactly when someone must decide the order on purpose.
         use crate::actions::surface::OverlayFacts;
-        use vim_core::primitives::{Mode, Operator, VisualType};
+        use crate::types::Mode;
         let all = surfaces();
         let modes = [
             None,
             Some(Mode::Normal),
             Some(Mode::Insert),
-            Some(Mode::Replace),
-            Some(Mode::VirtualReplace),
-            Some(Mode::CommandLine),
-            Some(Mode::Visual(VisualType::Char)),
-            Some(Mode::Select(VisualType::Char)),
-            Some(Mode::OperatorPending(Operator::Delete)),
+            Some(Mode::Prompt),
+            Some(Mode::Prompt),
+            Some(Mode::Prompt),
+            Some(Mode::Select),
+            Some(Mode::Prompt),
+            Some(Mode::Normal),
         ];
         for at_attached_editor in [false, true] {
             for mode in modes {

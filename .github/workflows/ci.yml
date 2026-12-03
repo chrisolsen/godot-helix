@@ -58,8 +58,8 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: libgodot_vim
-          path: target/release/libgodot_vim.so
+          name: libgodot_helix
+          path: target/release/libgodot_helix.so
           retention-days: 3
 
   android:
@@ -103,8 +103,8 @@ jobs:
       - name: Check
         run: |
           ./scripts/check-android-lib.sh \
-            target/aarch64-linux-android/release/libgodot_vim.so \
-            target/x86_64-linux-android/release/libgodot_vim.so
+            target/aarch64-linux-android/release/libgodot_helix.so \
+            target/x86_64-linux-android/release/libgodot_helix.so
 
   windows:
     name: Windows build
@@ -160,7 +160,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: libgodot_vim
+          name: libgodot_helix
           path: ${{ runner.temp }}/lib
 
       # Keyed by the SHA-512, so a changed build never reuses an old zip; the
@@ -193,13 +193,13 @@ jobs:
         run: unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
 
       - name: Smoke test
-        run: ./scripts/godot-smoke.sh --godot "$RUNNER_TEMP/godot/$GODOT_ASSET" --lib "$RUNNER_TEMP/lib/libgodot_vim.so"
+        run: ./scripts/godot-smoke.sh --godot "$RUNNER_TEMP/godot/$GODOT_ASSET" --lib "$RUNNER_TEMP/lib/libgodot_helix.so"
 
       - name: Behaviour suite
         if: matrix.suite
         run: |
           ./scripts/godot-suite.sh --godot "$RUNNER_TEMP/godot/$GODOT_ASSET" \
-            --lib "$RUNNER_TEMP/lib/libgodot_vim.so" --keep "$RUNNER_TEMP/suite"
+            --lib "$RUNNER_TEMP/lib/libgodot_helix.so" --keep "$RUNNER_TEMP/suite"
 
       - name: Upload suite logs
         if: failure() && matrix.suite

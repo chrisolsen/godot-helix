@@ -21,9 +21,8 @@ mod snapshot;
 
 pub(crate) use snapshot::CursorSettings;
 pub(crate) use snapshot::FileAccessScope;
-pub(crate) use snapshot::InccommandMode;
 pub(crate) use snapshot::LineNumberMode;
-pub(crate) use snapshot::ProjectVimrc;
+pub(crate) use snapshot::ProjectConfig;
 pub(crate) use snapshot::SettingsSnapshot;
 pub(crate) use snapshot::ShellExecution;
 pub(crate) use snapshot::StatusBarColors;

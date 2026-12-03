@@ -7,8 +7,7 @@
 //! external filesystem paths use `std::fs` directly. Security: the `FileAccessScope`
 //! policy restricts which path types are permitted, and symlink writes require `:w!`.
 
-use vim_core::execution::{HostRequestId, HostResult};
-use vim_core::VimString;
+use super::{HostRequestId, HostResult};
 
 use super::editor_host::EditorHost;
 use super::error::HostError;
@@ -48,8 +47,8 @@ pub(crate) fn validate_path_scope(path: &str, scope: FileAccessScope) -> Result<
         return Ok(());
     }
     Err(HostError::CantOpenFile {
-        path: VimString::from(path),
-        detail: Some(VimString::from(
+        path: String::from(path),
+        detail: Some(String::from(
             "Access denied — path is outside the project. \
              Set security/file_access_scope to Unrestricted in Editor Settings to allow.",
         )),
@@ -64,11 +63,8 @@ pub(super) fn check_fs_file_size(path: &str) -> Result<(), HostError> {
             let size = usize::try_from(meta.len()).unwrap_or(usize::MAX);
             if size > MAX_READ_FILE_SIZE {
                 Err(HostError::CantOpenFile {
-                    path: VimString::from(path),
-                    detail: Some(VimString::from(format!(
-                        "File too large (>10MB): {} bytes",
-                        size
-                    ))),
+                    path: String::from(path),
+                    detail: Some(format!("File too large (>10MB): {} bytes", size)),
                 })
             } else {
                 Ok(())
@@ -101,7 +97,7 @@ pub(super) fn handle_write_file(
     );
     if let Some(p) = path {
         if p.is_empty() {
-            return host_failure(id, "E32: No file name");
+            return host_failure(id, "No file name");
         }
         if let Err(e) = validate_path_scope(p, scope) {
             return host_failure(id, e.to_string());
@@ -112,7 +108,7 @@ pub(super) fn handle_write_file(
             if let Ok(meta) = std::fs::symlink_metadata(p) {
                 if meta.file_type().is_symlink() && !force.is_force() {
                     let err = HostError::SymlinkWrite {
-                        path: VimString::from(p),
+                        path: String::from(p),
                     };
                     return host_failure(id, err.to_string());
                 }
@@ -129,16 +125,16 @@ pub(super) fn handle_write_file(
                     let byte_count = text.len();
                     HostResult::Success {
                         id,
-                        message: Some(VimString::from(format!(
+                        message: Some(format!(
                             "\"{}\" {}L, {}B written",
                             p, line_count, byte_count
-                        ))),
+                        )),
                     }
                 }
                 Err(e) => {
                     let err = HostError::WriteFailed {
-                        path: VimString::from(p),
-                        detail: Some(VimString::from(e.to_string())),
+                        path: String::from(p),
+                        detail: Some(e.to_string()),
                     };
                     if force.is_force() {
                         log::warn!(
@@ -171,10 +167,10 @@ pub(super) fn handle_write_file(
             let byte_count = text_for_counts.len();
             HostResult::Success {
                 id,
-                message: Some(VimString::from(format!(
+                message: Some(format!(
                     "\"{}\" {}L, {}B written",
                     saved_path, line_count, byte_count
-                ))),
+                )),
             }
         }
         Err(e) => host_failure(id, e.to_string()),
@@ -198,7 +194,7 @@ pub(super) fn handle_quit(
             return host_failure(id, e.to_string());
         }
     } else if editor.is_modified() {
-        return host_failure(id, "E37: No write since last change (add ! to override)");
+        return host_failure(id, "No write since last change (add ! to override)");
     }
 
     match editor.close_tab() {
@@ -274,14 +270,11 @@ pub(super) fn handle_edit_file(
             let byte_count = text.len();
             HostResult::Success {
                 id,
-                message: Some(VimString::from(format!(
-                    "\"{}\" {}L, {}B",
-                    path, line_count, byte_count
-                ))),
+                message: Some(format!("\"{}\" {}L, {}B", path, line_count, byte_count)),
             }
         }
     } else if !force.is_force() && editor.is_modified() {
-        host_failure(id, "E37: No write since last change (add ! to override)")
+        host_failure(id, "No write since last change (add ! to override)")
     } else {
         match editor.open_script(path) {
             Ok(()) => host_success(id),
@@ -307,73 +300,12 @@ fn reload_from_disk(id: HostRequestId, editor: &mut impl EditorHost, path: &str)
     host_success(id)
 }
 
-/// `:r [path]` — read file contents into the buffer after a given line.
-///
-/// No `EditorHost` needed: returns file text as `HostResult::Data`, and the
-/// engine handles the buffer insertion. Routes through Godot `FileAccess` for
-/// virtual paths and `std::fs` for filesystem paths.
-pub(super) fn handle_read_file(
-    id: HostRequestId,
-    path: &str,
-    after_line: Option<u32>,
-    scope: FileAccessScope,
-) -> HostResult {
-    log::debug!("file::read: path={}", path);
-    if let Err(e) = validate_path_scope(path, scope) {
-        return host_failure(id, e.to_string());
-    }
-    let result = if is_godot_path(path) {
-        read_via_godot(path)
-    } else {
-        check_fs_file_size(path).and_then(|_| {
-            std::fs::read_to_string(path).map_err(|e| HostError::CantOpenFile {
-                path: VimString::from(path),
-                detail: Some(VimString::from(e.to_string())),
-            })
-        })
-    };
-
-    match result {
-        Ok(data) => HostResult::Data {
-            id,
-            data: VimString::from(data),
-            offset: after_line.map(|l| l as usize), // u32→usize: always safe
-        },
-        Err(e) => host_failure(id, e.to_string()),
-    }
-}
-
-fn read_via_godot(path: &str) -> Result<String, HostError> {
-    use godot::classes::file_access::ModeFlags;
-    use godot::classes::FileAccess;
-    use godot::prelude::*;
-
-    let file = FileAccess::open(&GString::from(path), ModeFlags::READ).ok_or_else(|| {
-        HostError::CantOpenFile {
-            path: VimString::from(path),
-            detail: None,
-        }
-    })?;
-    let length = usize::try_from(file.get_length()).unwrap_or(usize::MAX);
-    if length > MAX_READ_FILE_SIZE {
-        return Err(HostError::CantOpenFile {
-            path: VimString::from(path),
-            detail: Some(VimString::from(format!(
-                "File too large (>10MB): {} bytes",
-                length
-            ))),
-        });
-    }
-    let text = file.get_as_text().to_string();
-    Ok(text)
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::HostRequestId;
     use super::*;
     use crate::host::editor_host::mock::{MockBufferState, MockEditorHost};
     use crate::settings::FileAccessScope;
-    use vim_core::execution::HostRequestId;
 
     fn test_id() -> HostRequestId {
         HostRequestId::new(1)
@@ -434,7 +366,7 @@ mod tests {
     #[test]
     fn check_fs_file_size_accepts_small_file() {
         let dir = std::env::temp_dir();
-        let path = dir.join("godot_vim_test_small.txt");
+        let path = dir.join("godot_helix_test_small.txt");
         std::fs::write(&path, "hello").unwrap();
         let result = check_fs_file_size(path.to_str().unwrap());
         assert!(result.is_ok());
@@ -443,7 +375,7 @@ mod tests {
 
     #[test]
     fn check_fs_file_size_nonexistent_file_ok() {
-        let result = check_fs_file_size("/tmp/godot_vim_definitely_nonexistent_file.txt");
+        let result = check_fs_file_size("/tmp/godot_helix_definitely_nonexistent_file.txt");
         assert!(result.is_ok());
     }
 
@@ -603,7 +535,7 @@ mod tests {
             FileAccessScope::Unrestricted,
         );
         assert_failure(&result);
-        assert!(failure_msg(&result).contains("E32"));
+        assert!(failure_msg(&result).contains("No file name"));
     }
 
     #[test]
@@ -617,7 +549,7 @@ mod tests {
             FileAccessScope::Unrestricted,
         );
         assert_failure(&result);
-        assert!(failure_msg(&result).contains("E32"));
+        assert!(failure_msg(&result).contains("No file name"));
     }
 
     #[test]
@@ -649,14 +581,14 @@ mod tests {
             FileAccessScope::ProjectOnly,
         );
         assert_failure(&result);
-        assert!(failure_msg(&result).contains("E484"));
+        assert!(failure_msg(&result).contains("Can't open file"));
         assert!(failure_msg(&result).contains("Access denied"));
     }
 
     #[test]
     fn handle_write_file_external_path_unrestricted_writes_file() {
         let dir = std::env::temp_dir();
-        let path = dir.join("godot_vim_editor_host_test_write.txt");
+        let path = dir.join("godot_helix_editor_host_test_write.txt");
         let path_str = path.to_str().unwrap();
 
         std::fs::remove_file(&path).ok();
@@ -679,8 +611,8 @@ mod tests {
     #[test]
     fn handle_write_file_external_symlink_no_force_returns_e166() {
         let dir = std::env::temp_dir();
-        let target = dir.join("godot_vim_editor_host_test_symlink_target.txt");
-        let link = dir.join("godot_vim_editor_host_test_symlink_link.txt");
+        let target = dir.join("godot_helix_editor_host_test_symlink_target.txt");
+        let link = dir.join("godot_helix_editor_host_test_symlink_link.txt");
 
         std::fs::write(&target, "target").unwrap();
         std::fs::remove_file(&link).ok();
@@ -705,7 +637,7 @@ mod tests {
         );
         assert_failure(&result);
         assert!(
-            failure_msg(&result).contains("E166"),
+            failure_msg(&result).contains("Can't open linked file"),
             "msg={}",
             failure_msg(&result)
         );
@@ -717,8 +649,8 @@ mod tests {
     #[test]
     fn handle_write_file_external_symlink_with_force_writes_through() {
         let dir = std::env::temp_dir();
-        let target = dir.join("godot_vim_editor_host_test_symlink_force_target.txt");
-        let link = dir.join("godot_vim_editor_host_test_symlink_force_link.txt");
+        let target = dir.join("godot_helix_editor_host_test_symlink_force_target.txt");
+        let link = dir.join("godot_helix_editor_host_test_symlink_force_link.txt");
 
         std::fs::write(&target, "old target").unwrap();
         std::fs::remove_file(&link).ok();
@@ -769,8 +701,8 @@ mod tests {
     fn handle_write_file_save_failure_returns_error() {
         let mut editor = MockEditorHost::new("content", Some("res://broken.gd"));
         editor.save_result = Some(Err(HostError::WriteFailed {
-            path: VimString::from("res://broken.gd"),
-            detail: Some(VimString::from("FAILED")),
+            path: String::from("res://broken.gd"),
+            detail: Some(String::from("FAILED")),
         }));
         let result = handle_write_file(
             test_id(),
@@ -780,7 +712,7 @@ mod tests {
             FileAccessScope::ProjectOnly,
         );
         assert_failure(&result);
-        assert!(failure_msg(&result).contains("E514"));
+        assert!(failure_msg(&result).contains("Failed to write"));
     }
 
     #[test]
@@ -789,13 +721,13 @@ mod tests {
         let result = handle_write_file(
             test_id(),
             &mut editor,
-            Some("/nonexistent_dir_godot_vim_test/file.txt"),
+            Some("/nonexistent_dir_godot_helix_test/file.txt"),
             ForceOverride::Normal,
             FileAccessScope::Unrestricted,
         );
         assert_failure(&result);
         assert!(
-            failure_msg(&result).contains("E514"),
+            failure_msg(&result).contains("Failed to write"),
             "msg={}",
             failure_msg(&result)
         );
@@ -808,13 +740,13 @@ mod tests {
         let result = handle_write_file(
             test_id(),
             &mut editor,
-            Some("/nonexistent_dir_godot_vim_test/file.txt"),
+            Some("/nonexistent_dir_godot_helix_test/file.txt"),
             ForceOverride::Force,
             FileAccessScope::Unrestricted,
         );
         assert_failure(&result);
         assert!(
-            failure_msg(&result).contains("E514"),
+            failure_msg(&result).contains("Failed to write"),
             "msg={}",
             failure_msg(&result)
         );
@@ -831,7 +763,7 @@ mod tests {
         editor.buffer_state = MockBufferState::Modified;
         let result = handle_quit(test_id(), &mut editor, ForceOverride::Normal);
         assert_failure(&result);
-        assert!(failure_msg(&result).contains("E37"));
+        assert!(failure_msg(&result).contains("No write since last change"));
         assert!(
             !matches!(editor.buffer_state, MockBufferState::Closed),
             "tab should NOT be closed"
@@ -880,7 +812,10 @@ mod tests {
         let mut editor = edited_script("res://script.gd");
         editor.files.clear();
         let result = handle_quit(test_id(), &mut editor, ForceOverride::Force);
-        assert!(failure_msg(&result).starts_with("E484"), "{result:?}");
+        assert!(
+            failure_msg(&result).starts_with("Can't open file"),
+            "{result:?}"
+        );
         assert_kept_open(&editor, MockBufferState::Modified);
     }
 
@@ -1010,12 +945,12 @@ mod tests {
     fn handle_write_quit_save_failure_no_force_returns_error() {
         let mut editor = MockEditorHost::new("content", Some("res://script.gd"));
         editor.save_result = Some(Err(HostError::WriteFailed {
-            path: VimString::from("res://script.gd"),
-            detail: Some(VimString::from("save failed")),
+            path: String::from("res://script.gd"),
+            detail: Some(String::from("save failed")),
         }));
         let result = handle_write_quit(test_id(), &mut editor, ForceOverride::Normal);
         assert_failure(&result);
-        assert!(failure_msg(&result).contains("E514"));
+        assert!(failure_msg(&result).contains("Failed to write"));
         assert!(!failure_msg(&result).contains("use :q!"));
         assert!(
             !matches!(editor.buffer_state, MockBufferState::Closed),
@@ -1027,8 +962,8 @@ mod tests {
     fn handle_write_quit_save_failure_with_force_returns_error_with_hint() {
         let mut editor = MockEditorHost::new("content", Some("res://script.gd"));
         editor.save_result = Some(Err(HostError::WriteFailed {
-            path: VimString::from("res://script.gd"),
-            detail: Some(VimString::from("save failed")),
+            path: String::from("res://script.gd"),
+            detail: Some(String::from("save failed")),
         }));
         let result = handle_write_quit(test_id(), &mut editor, ForceOverride::Force);
         assert_failure(&result);
@@ -1048,7 +983,7 @@ mod tests {
         let mut editor = MockEditorHost::new("content", None);
         let result = handle_write_quit(test_id(), &mut editor, ForceOverride::Normal);
         assert_failure(&result);
-        assert!(failure_msg(&result).contains("E32"));
+        assert!(failure_msg(&result).contains("No file name"));
         assert!(!matches!(editor.buffer_state, MockBufferState::Closed));
     }
 
@@ -1062,7 +997,7 @@ mod tests {
     fn assert_refused_e382(result: &HostResult, editor: &MockEditorHost) {
         assert_failure(result);
         let msg = failure_msg(result);
-        assert!(msg.starts_with("E382: Cannot write"), "msg={msg}");
+        assert!(msg.starts_with("Cannot write"), "msg={msg}");
         assert!(
             msg.contains("not the script editor's current script"),
             "msg={msg}"
@@ -1142,7 +1077,7 @@ mod tests {
     /// named file, so it never reaches a script and stays allowed.
     #[test]
     fn handle_write_file_external_path_outside_script_editor_writes_own_text() {
-        let path = std::env::temp_dir().join("godot_vim_editor_host_test_shader_external.txt");
+        let path = std::env::temp_dir().join("godot_helix_editor_host_test_shader_external.txt");
         std::fs::remove_file(&path).ok();
         let mut editor = shader_over_main();
         let result = handle_write_file(
@@ -1199,7 +1134,7 @@ mod tests {
         editor.buffer_state = MockBufferState::Modified;
         let result = handle_quit(test_id(), &mut editor, ForceOverride::Normal);
         assert_failure(&result);
-        assert!(failure_msg(&result).starts_with("E37"));
+        assert!(failure_msg(&result).starts_with("No write since last change"));
         assert_eq!(editor.buffer_state, MockBufferState::Modified);
     }
 
@@ -1284,7 +1219,7 @@ mod tests {
             FileAccessScope::ProjectOnly,
         );
         assert_failure(&result);
-        assert!(failure_msg(&result).contains("E37"));
+        assert!(failure_msg(&result).contains("No write since last change"));
     }
 
     #[test]
@@ -1334,7 +1269,7 @@ mod tests {
     fn handle_edit_file_open_failure_returns_error() {
         let mut editor = MockEditorHost::new("clean", Some("res://current.gd"));
         editor.open_result = Some(Err(HostError::CantOpenFile {
-            path: VimString::from("res://nonexistent.gd"),
+            path: String::from("res://nonexistent.gd"),
             detail: None,
         }));
         let result = handle_edit_file(
@@ -1345,7 +1280,7 @@ mod tests {
             FileAccessScope::ProjectOnly,
         );
         assert_failure(&result);
-        assert!(failure_msg(&result).contains("E484"));
+        assert!(failure_msg(&result).contains("Can't open file"));
     }
 
     #[test]
@@ -1359,7 +1294,7 @@ mod tests {
             FileAccessScope::ProjectOnly,
         );
         assert_failure(&result);
-        assert!(failure_msg(&result).contains("E484"));
+        assert!(failure_msg(&result).contains("Can't open file"));
         assert_eq!(editor.text, "old");
     }
 

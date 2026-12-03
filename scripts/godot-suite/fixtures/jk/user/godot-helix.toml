@@ -1,0 +1,3 @@
+# The [keys.insert] form of `inoremap jk <Esc>`.
+[keys.insert]
+j = { k = "normal_mode" }

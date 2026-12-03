@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# Run godot-vim's behaviour cases in real headless Godot editors, one fresh
+# Run godot-helix's behaviour cases in real headless Godot editors, one fresh
 # editor per case, and compare the failing set with known-failures.txt.
 #
 #   ./scripts/godot-suite.sh --godot BIN        every case, library from
 #                                               target/release/ (or
 #                                               $CARGO_TARGET_DIR/release/)
 #   ... --lib FILE                              test this library
-#   ... --addon DIR                             test a ready addons/godot_vim
+#   ... --addon DIR                             test a ready addons/godot_helix
 #                                               folder, such as a release zip's
 #   ... --only a,b                              these cases only
 #   ... --cases FILE                            an ad hoc case file instead of
@@ -123,7 +123,7 @@ fi
 
 if [ "$VARIANT" = plugin ] && [ -z "$ADDON" ]; then
   if [ -z "$LIB" ]; then
-    for cand in "${CARGO_TARGET_DIR:-$REPO/target}"/release/{libgodot_vim.so,libgodot_vim.dylib,godot_vim.dll}; do
+    for cand in "${CARGO_TARGET_DIR:-$REPO/target}"/release/{libgodot_helix.so,libgodot_helix.dylib,godot_helix.dll}; do
       [ -f "$cand" ] && { LIB="$cand"; break; }
     done
     [ -n "$LIB" ] || die "no library in ${CARGO_TARGET_DIR:-$REPO/target}/release/; build it or pass --lib"
@@ -132,7 +132,7 @@ if [ "$VARIANT" = plugin ] && [ -z "$ADDON" ]; then
   LIB=$(realpath "$LIB")
 fi
 if [ -n "$ADDON" ]; then
-  [ -f "$ADDON/addons/godot_vim/plugin.cfg" ] || die "--addon needs a folder holding addons/godot_vim/plugin.cfg"
+  [ -f "$ADDON/addons/godot_helix/plugin.cfg" ] || die "--addon needs a folder holding addons/godot_helix/plugin.cfg"
   ADDON=$(realpath "$ADDON")
 fi
 
@@ -186,7 +186,7 @@ TEMPLATE_HASH=$(cat "$SUITE/project.godot" "$SUITE/main.gd" "$SUITE/main.tscn" "
 if [ "$VARIANT" = plugin ]; then
   if [ -n "$ADDON" ]; then
     mkdir -p "$WORK/addon/addons"
-    cp -r "$ADDON/addons/godot_vim" "$WORK/addon/addons/"
+    cp -r "$ADDON/addons/godot_helix" "$WORK/addon/addons/"
     WHAT="addon $ADDON"
   else
     "$REPO/scripts/assemble-addon.sh" --lib "$LIB" --out "$WORK/addon" >/dev/null
@@ -203,10 +203,10 @@ make_base() {
   cp "$SUITE/project.godot" "$SUITE/main.gd" "$SUITE/main.tscn" "$SUITE/t.gdshader" "$dir/"
   cp -r "$SUITE/addons/suite_probe" "$dir/addons/"
   if [ "$v" = plugin ]; then
-    cp -r "$WORK/addon/addons/godot_vim" "$dir/addons/"
+    cp -r "$WORK/addon/addons/godot_helix" "$dir/addons/"
     mkdir -p "$dir/.godot"
-    echo "res://addons/godot_vim/godot_vim.gdextension" > "$dir/.godot/extension_list.cfg"
-    plugins="\"res://addons/godot_vim/plugin.cfg\", $plugins"
+    echo "res://addons/godot_helix/godot_helix.gdextension" > "$dir/.godot/extension_list.cfg"
+    plugins="\"res://addons/godot_helix/plugin.cfg\", $plugins"
   fi
   printf '\n[editor_plugins]\n\nenabled=PackedStringArray(%s)\n' "$plugins" >> "$dir/project.godot"
 }
@@ -463,7 +463,7 @@ reason_of() {
 broken=$(grep -E '::(canary-[a-z0-9-]+|setup-undo-floor)( |:|$)' "$ACTUAL" || true)
 if [ -n "$broken" ]; then
   echo "HARNESS BROKEN on $LABEL: $(awk '{ sub(/^[^:]*::/, "", $1); printf "%s ", $1 }' <<< "$broken")failed."
-  echo "The other failures may be the harness's, not godot-vim's:"
+  echo "The other failures may be the harness's, not godot-helix's:"
   grep -vxF -f <(printf '%s\n' "$broken") "$ACTUAL" | sed 's/^/  /' || true
   annotate error "HARNESS BROKEN on $LABEL"
 fi

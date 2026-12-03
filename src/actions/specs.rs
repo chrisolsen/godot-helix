@@ -168,7 +168,7 @@ fn outcome_of_nav(result: WindowNavResult) -> Outcome {
 /// Cycling reports `FocusChanged` unconditionally, and that is a decision
 /// rather than an oversight: `handle_window_nav_action` returns nothing, so
 /// there is no miss to observe, and the chord is `Void` on `panel` anyway.
-fn focus_cycle(cx: &mut ActionCtx<'_>, action: crate::effects::WindowNavAction) -> Outcome {
+fn focus_cycle(cx: &mut ActionCtx<'_>, action: crate::navigation::WindowNavAction) -> Outcome {
     let Some(ops) = cx.panel_ops() else {
         return Outcome::Declined;
     };
@@ -218,7 +218,7 @@ pub(crate) static FOCUS_CYCLE_NEXT: ActionSpec = ActionSpec {
     requires: Caps::empty(),
     host_invocable: true,
     default_consume: None,
-    run: |cx| focus_cycle(cx, crate::effects::WindowNavAction::CycleNext),
+    run: |cx| focus_cycle(cx, crate::navigation::WindowNavAction::CycleNext),
 };
 
 pub(crate) static FOCUS_CYCLE_PREV: ActionSpec = ActionSpec {
@@ -227,7 +227,7 @@ pub(crate) static FOCUS_CYCLE_PREV: ActionSpec = ActionSpec {
     requires: Caps::empty(),
     host_invocable: true,
     default_consume: None,
-    run: |cx| focus_cycle(cx, crate::effects::WindowNavAction::CyclePrev),
+    run: |cx| focus_cycle(cx, crate::navigation::WindowNavAction::CyclePrev),
 };
 
 pub(crate) static FOCUS_EDITOR: ActionSpec = ActionSpec {
@@ -499,7 +499,7 @@ mod tests {
             }
         }
 
-        fn cycle_focus(&mut self, action: crate::effects::WindowNavAction) {
+        fn cycle_focus(&mut self, action: crate::navigation::WindowNavAction) {
             self.log.push(format!("cycle({action:?})"));
         }
     }
@@ -665,7 +665,7 @@ mod tests {
 
     #[test]
     fn each_cycle_verb_carries_its_own_action_and_always_consumes() {
-        use crate::effects::WindowNavAction;
+        use crate::navigation::WindowNavAction;
         for (spec, want) in [
             (&FOCUS_CYCLE_NEXT, "cycle(CycleNext)"),
             (&FOCUS_CYCLE_PREV, "cycle(CyclePrev)"),
@@ -723,7 +723,7 @@ mod tests {
     fn an_id_carries_itself_as_a_pseudo_key() {
         let r = registry();
         let id = r.id_of("godotvim.focus.left").unwrap();
-        assert_eq!(id.as_key().key(), vim_core::keymap::Key::Action(id.0));
+        assert_eq!(id.as_key().key(), crate::keys::Key::Action(id.0));
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //! [`GodotVimCore`] is the Godot-visible Rust class owned by a GDScript
 //! `EditorPlugin`. It handles editor attachment/detachment, signal wiring,
 //! settings synchronization, and dispatches keystrokes to the
-//! [`crate::controller::VimController`].
+//! [`crate::helix_controller::HelixController`].
 //!
 //! The split between a GDScript `EditorPlugin` and this Rust `Node` works
 //! around godotengine/godot#86035, a bug where GDScript cannot extend a
@@ -14,7 +14,6 @@
 mod android;
 mod attach;
 mod caret_reconcile;
-mod completion_delay;
 mod discovery;
 mod floating;
 mod input;
@@ -22,7 +21,6 @@ mod lifecycle;
 mod outcome;
 mod processing_guard;
 mod signals;
-mod source_cmd;
 
 use godot::classes::notify::{EditorSettingsNotification, NodeNotification};
 use godot::classes::{
@@ -32,12 +30,11 @@ use godot::classes::{
 use godot::global::Key;
 use godot::prelude::*;
 
-use crate::controller::VimController;
+use crate::helix_controller::HelixController;
 use crate::safety::{install_panic_hook, panic_guard};
-use source_cmd::LoadTarget;
 
 use floating::{disconnect_viewport_signals, TrackedWindow};
-use signals::{SIG_CONFIG_SAVED, SIG_TREE_EXITED, SIG_WINDOW_VISIBILITY_CHANGED};
+use signals::{SIG_TREE_EXITED, SIG_WINDOW_VISIBILITY_CHANGED};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TooltipPhase {
@@ -67,12 +64,31 @@ struct SearchSuppression {
     previous: bool,
 }
 
+/// Work a key's handling queued for the plugin node, which owns what it
+/// needs (the action registry, the tooltip timer, the config).
+#[derive(Debug, Clone)]
+pub(crate) enum PendingUiAction {
+    /// Run one of the plugin's registry actions by name, such as
+    /// `godotvim.focus.left`.
+    RunRegistryAction { name: String, count: u32 },
+    /// `:panelmap` and `:panelmap <keys>`: print the panel bindings.
+    PanelCommand(String),
+    /// `:config-reload`.
+    ReloadConfig,
+    ShowTooltip {
+        symbol: String,
+        line: i32,
+        col: i32,
+        warp_pos: Option<Vector2i>,
+    },
+}
+
 #[derive(GodotClass)]
 #[class(tool, base=Node)]
 pub struct GodotVimCore {
     base: Base<Node>,
     /// `None` between `exit_tree` and the next `enter_tree` (or before first init).
-    controller: Option<VimController>,
+    controller: Option<HelixController>,
     /// The CodeEdit that Vim input is currently routed to.
     attached_editor: Option<Gd<CodeEdit>>,
     /// Persists across detach/reattach to skip redundant focus events.
@@ -80,15 +96,8 @@ pub struct GodotVimCore {
     /// is safe against ABA problems.
     last_editor_id: Option<InstanceId>,
     ui: crate::ui::UiCoordinator,
-    /// Fires after `timeoutlen` ms to resolve partially-matched key mappings.
-    mapping_timer: Option<Gd<Timer>>,
-    /// The shell plane's own timeout timer — see `init_panel_timer` for why
-    /// this is not `mapping_timer`.
+    /// The shell plane's own timeout timer, for multi-key panel bindings.
     panel_timer: Option<Gd<Timer>>,
-    /// Code Complete Delay for popups opened by typing, and the editor and
-    /// caret line it was armed for. See `completion_delay`.
-    completion_timer: Option<Gd<Timer>>,
-    completion_arm: Option<crate::effects::completion::DelayArm>,
     /// The shell plane's pending prefix buffer.
     ///
     /// Empty unless the user bound a multi-key `panelmap`: the shipped keyset
@@ -103,8 +112,6 @@ pub struct GodotVimCore {
     settings: Option<crate::settings::SettingsSnapshot>,
     /// Project overrides of user-only settings already warned about.
     override_notice: crate::settings::overrides::OverrideNotice,
-    /// Lazily created on first `:mappings` invocation.
-    mapping_dialog: Option<Gd<crate::ui::mapping_dialog::MappingDialog>>,
     /// Tracks whether a pending `caret_changed` signal was caused by the
     /// Vim engine (suppress) or an external source like a mouse click (process).
     caret_reconciler: caret_reconcile::CaretReconciler,
@@ -114,23 +121,18 @@ pub struct GodotVimCore {
     /// Used by [`ProcessingKeyGuard`] for RAII-based keystroke processing tracking.
     processing_key: bool,
     fs_explorer: crate::navigation::FileSystemExplorer,
-    /// Parsed `:set langmap`, rebuilt whenever config is sourced.
-    ///
-    /// `None` means the option is empty, which is the overwhelmingly common
-    /// case — the probe pipeline then skips the remap entirely.
-    langmap: Option<vim_core::keymap::LangmapTable>,
     /// Every shell-side verb the plugin knows, by id.
     ///
     /// Built once from `actions::specs::SHIPPED`. Later phases register
     /// provider tables into the same registry; nothing about the dispatcher
     /// changes when they do.
     actions: crate::actions::action::ActionRegistry,
-    /// Per-line load errors from the user's vimrc, surfaced by `:panelmap`.
+    /// Problems in the user's `[panel]` bindings, surfaced by `:panelmap`.
     binding_diagnostics: Vec<crate::actions::bind::PanelDiagnostic>,
     /// Which key, on which surface, means which verb.
     ///
     /// Rebuilt from the provider defaults (and, from the config phase, the
-    /// resolved vimrc) whenever config is sourced; `generation` bumps with
+    /// resolved config) whenever config is loaded; `generation` bumps with
     /// every rebuild, which is what invalidates the sampled focus chain.
     bindings: crate::actions::bind::BindingIndex,
     /// The focus chain, sampled once per distinct focus/mode/prompt state
@@ -165,21 +167,16 @@ impl INode for GodotVimCore {
             attached_editor: None,
             last_editor_id: None,
             ui: crate::ui::UiCoordinator::new(),
-            mapping_timer: None,
             panel_timer: None,
-            completion_timer: None,
-            completion_arm: None,
             pending: crate::actions::sequence::Pending::default(),
             search_suppression: None,
             settings: None,
             override_notice: crate::settings::overrides::OverrideNotice::default(),
-            mapping_dialog: None,
             caret_reconciler: caret_reconcile::CaretReconciler::new(),
             pending_tooltip: None,
             tracked_windows: Vec::new(),
             processing_key: false,
             fs_explorer: crate::navigation::FileSystemExplorer::new(),
-            langmap: None,
             actions,
             bindings,
             chain_cache: None,
@@ -220,16 +217,14 @@ impl INode for GodotVimCore {
                     return;
                 }
 
-                self.controller = Some(VimController::new());
+                self.controller = Some(HelixController::new());
                 self.init_settings();
-                self.init_mapping_timer();
                 self.init_panel_timer();
-                self.init_completion_timer();
                 self.init_fs_explorer_callables();
                 self.wired = false;
                 self.apply_enabled_state();
 
-                log::info!("GodotVim initialized");
+                log::info!("GodotHelix initialized");
             },
             (),
         );
@@ -240,7 +235,7 @@ impl INode for GodotVimCore {
             return;
         }
         self.cancel_pending_tooltip();
-        log::info!("GodotVim shutting down");
+        log::info!("GodotHelix shutting down");
         panic_guard(
             "exit_tree:floating",
             || self.teardown_floating_window_tracking(),
@@ -254,24 +249,7 @@ impl INode for GodotVimCore {
         // plugin, so leaving it off would break type-to-search for the rest of
         // the editor session.
         panic_guard("exit_tree:sequence", || self.clear_pending_sequence(), ());
-        panic_guard("exit_tree:timer", || self.teardown_mapping_timer(), ());
         panic_guard("exit_tree:panel_timer", || self.teardown_panel_timer(), ());
-        panic_guard(
-            "exit_tree:completion_timer",
-            || self.teardown_completion_timer(),
-            (),
-        );
-        panic_guard(
-            "exit_tree:dialog",
-            || {
-                if let Some(mut dialog) = self.mapping_dialog.take() {
-                    if dialog.is_instance_valid() {
-                        dialog.queue_free();
-                    }
-                }
-            },
-            (),
-        );
         panic_guard("exit_tree:fs_explorer", || self.fs_explorer.cleanup(), ());
         // Unconditional: even if a guard above caught a panic, null the
         // controller so enter_tree can reinitialize cleanly. Orphaned signals
@@ -806,37 +784,6 @@ impl GodotVimCore {
         }
     }
 
-    #[func]
-    fn on_mapping_timeout(&mut self) {
-        if self.controller.is_none() {
-            return;
-        }
-        let ok = panic_guard(
-            "on_mapping_timeout",
-            || {
-                self.on_mapping_timeout_impl();
-                true
-            },
-            false,
-        );
-        if !ok {
-            self.recover_controller_from_panic();
-        }
-    }
-
-    #[func]
-    fn on_completion_timeout(&mut self) {
-        if !self.enabled || self.controller.is_none() {
-            self.completion_arm = None;
-            return;
-        }
-        panic_guard(
-            "on_completion_timeout",
-            || self.on_completion_timeout_impl(),
-            (),
-        );
-    }
-
     /// The shell plane's timeout. Deliberately **not** guarded on
     /// `self.controller.is_some()`: the headline capability of the sequence
     /// phase is that a dock prefix resolves with no script open, and a
@@ -943,7 +890,7 @@ impl GodotVimCore {
                 if controller.reconcile_external_edit(editor) {
                     log::debug!("on_text_changed: reconciled external text change");
                     self.caret_reconciler
-                        .expect_vim_move(editor.get_caret_line(), editor.get_caret_column());
+                        .expect_engine_move(editor.get_caret_line(), editor.get_caret_column());
                 }
                 true
             },
@@ -1010,32 +957,6 @@ impl GodotVimCore {
         );
     }
 
-    #[func]
-    fn on_config_saved(&mut self) {
-        if !self.enabled {
-            return;
-        }
-        if self.controller.is_none() {
-            return;
-        }
-        let ok = panic_guard(
-            "on_config_saved",
-            || {
-                let loaded = self.load_vimrc(LoadTarget::Active, "on_config_saved");
-                let path = self.resolve_config_path().path;
-                if let Some(controller) = &mut self.controller {
-                    controller.show_status(crate::config::source::status(&path, loaded));
-                }
-                self.refresh_ui();
-                true
-            },
-            false,
-        );
-        if !ok {
-            self.recover_controller_from_panic();
-        }
-    }
-
     /// Fires for ALL EditorSettings changes (not just ours), so we
     /// unconditionally re-read the full snapshot. The reader falls back
     /// to defaults for missing or wrong-type values. The engine receives
@@ -1088,7 +1009,7 @@ impl GodotVimCore {
                 let mode = self
                     .controller
                     .as_ref()
-                    .map_or(vim_core::primitives::Mode::Normal, |c| c.mode());
+                    .map_or(crate::types::Mode::Normal, |c| c.mode());
                 if let Some(mut editor) = self.attached_editor.clone() {
                     if editor.is_instance_valid() {
                         self.ui.apply_settings(&snapshot, mode, &mut editor);
@@ -1180,7 +1101,7 @@ impl GodotVimCore {
             self.wired = true;
             if was_inert {
                 // disabled→enabled edge: single startup-equivalent config load + re-discovery.
-                self.reseed_engine("enable");
+                self.load_config("enable");
                 self.last_editor_id = None;
                 self.base_mut().call_deferred("rediscover_and_attach", &[]);
                 self.base_mut()
@@ -1200,17 +1121,6 @@ impl GodotVimCore {
                 (),
             );
             panic_guard("disable:fs", || self.fs_explorer.cleanup(), ());
-            panic_guard(
-                "disable:dialog",
-                || {
-                    if let Some(mut d) = self.mapping_dialog.take() {
-                        if d.is_instance_valid() {
-                            d.queue_free();
-                        }
-                    }
-                },
-                (),
-            );
             self.last_editor_id = None;
             panic_guard(
                 "disable:input",
@@ -1229,43 +1139,13 @@ impl GodotVimCore {
     /// `OpenMappingDialog`, `Source`, `ShowTooltip` and the completion delay
     /// reach the plugin layer; the controller handles all other variants inline
     /// before storing. The catch-all arm is defense-in-depth.
-    pub(super) fn handle_pending_ui_action(
-        &mut self,
-        action: crate::bridge::godot_host::PendingUiAction,
-    ) {
-        use crate::bridge::godot_host::PendingUiAction;
+    pub(super) fn handle_pending_ui_action(&mut self, action: PendingUiAction) {
         match action {
             PendingUiAction::RunRegistryAction { name, count } => {
                 self.run_registry_action(&name, count);
             }
-            PendingUiAction::PanelCommand(args) => {
-                self.panel_command(&args);
-            }
-            PendingUiAction::OpenMappingDialog => {
-                let resolved = self.resolve_config_path();
-
-                if self.mapping_dialog.is_none() {
-                    let mut dialog = crate::ui::mapping_dialog::MappingDialog::new_alloc();
-                    let callable = self.base().callable("on_config_saved");
-                    signals::connect_immediate(&mut dialog, SIG_CONFIG_SAVED, &callable);
-                    self.base_mut().add_child(&dialog.clone().upcast::<Node>());
-                    self.mapping_dialog = Some(dialog);
-                }
-
-                if let Some(mut dialog) = self.mapping_dialog.clone() {
-                    dialog.bind_mut().open_with_config(&resolved.path);
-                    log::debug!("pending_ui_action: opened MappingDialog");
-                }
-            }
-            PendingUiAction::ArmCompletion { line } => {
-                self.arm_completion_delay(line);
-            }
-            PendingUiAction::DisarmCompletion => {
-                self.disarm_completion_delay();
-            }
-            PendingUiAction::Source(raw) => {
-                self.source_command(raw.as_deref());
-            }
+            PendingUiAction::PanelCommand(args) => self.panel_command(&args),
+            PendingUiAction::ReloadConfig => self.load_config("config-reload"),
             PendingUiAction::ShowTooltip {
                 symbol,
                 line,
@@ -1275,6 +1155,7 @@ impl GodotVimCore {
                 if let Some(editor) = &self.attached_editor {
                     let editor_id = editor.instance_id();
                     let now = godot::classes::Time::singleton().get_ticks_usec();
+                    log::debug!("handle_pending_ui_action: queued deferred tooltip for '{symbol}'");
                     self.pending_tooltip = Some(PendingTooltip {
                         symbol,
                         line,
@@ -1285,17 +1166,7 @@ impl GodotVimCore {
                         phase: TooltipPhase::WaitingForRelease,
                     });
                     self.base_mut().set_process(true);
-                    log::debug!(
-                        "handle_pending_ui_action: queued deferred tooltip for '{}'",
-                        self.pending_tooltip.as_ref().unwrap().symbol
-                    );
                 }
-            }
-            other => {
-                log::warn!(
-                    "handle_pending_ui_action: unexpected variant {:?} reached plugin layer",
-                    other,
-                );
             }
         }
     }
@@ -1310,7 +1181,6 @@ impl GodotVimCore {
     /// completed inside `recover_from_panic`, so the engine is in a known-good
     /// state. Godot state may be slightly messy but no UB occurs.
     fn recover_controller_from_panic(&mut self) {
-        let mut engine_replaced = false;
         panic_guard(
             "recover_controller_from_panic",
             || {
@@ -1320,11 +1190,6 @@ impl GodotVimCore {
                     .is_some_and(|e| e.is_instance_valid());
 
                 if let Some(controller) = &mut self.controller {
-                    // Only a panic inside attach_session or detach_session
-                    // can leave a fresh engine behind; Tier 1 cleanup never
-                    // touches options. Checked before the detach below,
-                    // which would clear the flag.
-                    engine_replaced = controller.take_replaced_engine();
                     if has_valid_editor {
                         let mut editor = self.attached_editor.as_ref().unwrap().clone();
                         controller.recover_from_panic(&mut editor);
@@ -1355,18 +1220,6 @@ impl GodotVimCore {
             },
             (),
         );
-        // A fresh engine holds neither the settings nor the vimrc. Give it
-        // both now, as the enable edge does, rather than leaving the full
-        // push to whatever settings event comes next.
-        if engine_replaced {
-            log::warn!("recover_controller_from_panic: engine was replaced, reloading config");
-            panic_guard("recover:config", || self.reseed_engine("recover"), ());
-        }
-        // Stop the mapping timer — emergency_reset cleared all pending mapping
-        // state, so a stale timeout firing would be a wasted no-op.
-        if let Some(timer) = self.mapping_timer.as_mut() {
-            timer.stop();
-        }
         // The shell plane's own state, on the same unconditional footing: a
         // pending prefix that survived a panic would resolve against an index
         // the recovery may have rebuilt, and a suppressed `allow_search` that
@@ -1409,7 +1262,7 @@ impl GodotVimCore {
     /// is the only thing the user can do.
     fn shell_timeoutlen_ms(&self) -> i64 {
         crate::actions::sequence::timeoutlen_ms(
-            self.controller.as_ref().map(VimController::timeoutlen),
+            self.controller.as_ref().map(HelixController::timeoutlen),
             self.settings.as_ref().map(|s| s.timeoutlen),
         )
     }
@@ -1430,7 +1283,7 @@ impl GodotVimCore {
             .pending
             .keys()
             .iter()
-            .map(vim_core::keymap::KeyEvent::to_vim_notation)
+            .map(|k| k.to_notation())
             .collect();
         log::trace!(
             "sequence: shell timer armed ({ms}ms) on {} with '{buffered}'",
@@ -1521,7 +1374,7 @@ impl GodotVimCore {
     }
 
     /// Run the filetype setup again for the attached editor, after the
-    /// `:filetype` switches may have changed (a vimrc reload, the
+    /// `:filetype` switches may have changed (a config reload, the
     /// `filetype_plugin` Editor Setting). Writes nothing when the buffer's
     /// setup is unchanged; other buffers follow at their next attach.
     fn refresh_filetype_setup(&mut self) {
@@ -1533,7 +1386,7 @@ impl GodotVimCore {
         }
         if let Some(controller) = &mut self.controller {
             if controller.is_attached() {
-                let signals = crate::ftplugin::detect::read_signals(&editor);
+                let signals = crate::helix_controller::filetype::read_signals(&editor);
                 controller.setup_filetype(editor.instance_id(), &signals);
             }
         }
@@ -1547,48 +1400,78 @@ impl GodotVimCore {
             return;
         }
         self.ui.update_cursor_position(editor);
-        // Recompute inccommand pixel rects from stored logical positions.
-        // Scroll and resize change the viewport, making cached pixel
-        // coordinates from `get_rect_at_line_column` stale.
-        self.ui.recompute_inccommand_rects(editor);
-        self.ui.recompute_block_visual_rects(editor);
     }
 
-    fn resolve_config_path(&self) -> crate::config::path::ResolvedConfig {
+    fn resolve_config_path(&self) -> crate::user_config::path::ResolvedConfig {
         let override_path = self
             .settings
             .as_ref()
             .map_or("", |s| s.config_file_path.as_str());
-        crate::config::path::resolve(override_path)
+        crate::user_config::path::resolve(override_path)
     }
 
-    /// Push every Editor Setting into the engine, then source the vimrc on
-    /// top, exactly as at startup. The push record is forgotten first, so
-    /// no field is skipped. For an engine that may hold neither: the
-    /// disabled to enabled edge, and the fresh engine a panic inside a
-    /// session swap leaves behind.
-    fn reseed_engine(&mut self, caller: &str) {
-        if let Some(s) = self.settings.clone() {
-            if let Some(c) = &mut self.controller {
-                c.forget_applied_settings();
-                c.apply_settings(&s);
-            }
-        }
-        let loaded = self.load_vimrc(LoadTarget::Active, caller);
-        // A clean load at startup is not news; a problem is shown, at the
-        // first attach when detached.
-        if loaded.has_problems() {
-            let path = self.resolve_config_path().path;
-            if let Some(controller) = &mut self.controller {
-                controller.show_status(crate::config::source::status(&path, loaded));
-            }
-        }
-    }
-
-    fn project_vimrc(&self) -> crate::settings::ProjectVimrc {
+    fn project_config_mode(&self) -> crate::settings::ProjectConfig {
         self.settings
             .as_ref()
-            .map_or(crate::settings::ProjectVimrc::Sandbox, |s| s.project_vimrc)
+            .map_or(crate::settings::ProjectConfig::Sandbox, |s| {
+                s.project_config
+            })
+    }
+
+    /// Load `config.toml` into the engine's keymaps and the panel bindings.
+    /// With no file, or a project file the Project Config setting turns off,
+    /// both go back to the defaults. Problems show in the status bar.
+    pub(super) fn load_config(&mut self, caller: &str) {
+        use crate::settings::ProjectConfig;
+        let resolved = self.resolve_config_path();
+        let mode = self.project_config_mode();
+        let allowed = !(resolved.is_project_level && mode == ProjectConfig::Disabled);
+        let sandboxed = resolved.is_project_level && mode == ProjectConfig::Sandbox;
+        let text = if allowed {
+            crate::user_config::read_file(&resolved.path)
+        } else {
+            log::info!(
+                "{caller}: '{}' skipped: Project Config is Disabled",
+                resolved.path
+            );
+            None
+        };
+        let (config, report) = match &text {
+            Some(text) => crate::user_config::parse(text, sandboxed),
+            None => Default::default(),
+        };
+        log::info!(
+            "{caller}: config '{}' {} with {} problem(s)",
+            resolved.path,
+            if text.is_some() { "loaded" } else { "absent" },
+            report.lines.len()
+        );
+        for line in &report.lines {
+            godot_print!("GodotHelix config {}: {line}", resolved.path);
+        }
+        self.rebuild_bindings(&config.panel_lines, &resolved.path);
+        if let Some(controller) = &mut self.controller {
+            controller.set_keymaps(config.keymaps);
+            if report.has_problems() {
+                let first = &report.lines[0];
+                let more = report.lines.len() - 1;
+                let more = if more > 0 {
+                    format!(" (+{more} more)")
+                } else {
+                    String::new()
+                };
+                controller.show_status(crate::types::StatusMessage::Error(format!(
+                    "{}: {first}{more}; see Output",
+                    resolved.path
+                )));
+            } else if caller == "config-reload" {
+                controller.show_status(crate::types::StatusMessage::Info(format!(
+                    "Loaded {}",
+                    resolved.path
+                )));
+            }
+        }
+        self.refresh_ui();
     }
 
     /// Rebuild the panel binding index, atomically.
@@ -1660,7 +1543,7 @@ impl GodotVimCore {
                         .as_ref()
                         .filter(|e| e.is_instance_valid())
                         .map(Gd::instance_id),
-                    self.controller.as_ref().map(VimController::mode),
+                    self.controller.as_ref().map(HelixController::mode),
                     self.fs_explorer.prompt_instance(),
                 )
             })
@@ -1674,14 +1557,14 @@ impl GodotVimCore {
         // popup. The overlay is built with the mode flipped to Insert.
         let hypothetical = crate::actions::surface::OverlayFacts {
             at_attached_editor: true,
-            mode: Some(vim_core::primitives::Mode::Insert),
+            mode: Some(crate::types::Mode::Insert),
             selected_index: 0,
             host_key: crate::actions::surface::HostKey::None,
         };
         let overlay = self.bindings.forest().overlay(&hypothetical);
         let controller = self.controller.as_ref();
         let claims =
-            |k: vim_core::keymap::KeyEvent| controller.is_some_and(|c| c.could_start_mapping(k));
+            |k: crate::keys::KeyEvent| controller.is_some_and(|c| c.could_start_mapping(k));
         godot_print!(
             "{}",
             crate::actions::introspect::explain_report(
@@ -1740,47 +1623,9 @@ impl GodotVimCore {
         let outcome = self.actions.run(id, &mut cx);
         log::debug!("action: '{name}' -> {outcome}");
     }
-
-    /// Re-read `:set langmap` into the cached table used by the shell-side
-    /// probe pipeline (`crate::actions::keys`).
-    ///
-    /// Called on every config-source path — startup, `:source`, the mapping
-    /// dialog's save, and the no-file case — so a deleted vimrc cannot leave
-    /// a stale table behind.
-    ///
-    /// It is deliberately NOT hooked to interactive ex-commands: a `:set
-    /// langmap=` typed at the command line updates the engine's table but not
-    /// this cache, so the two planes disagree until the next source. Hooking
-    /// every ex-command execution for one option is not obviously worth the
-    /// coupling; the gap is recorded rather than papered over.
-    ///
-    /// A malformed table is dropped with a warning rather than failing the
-    /// load — one bad option must not take the rest of the user's config
-    /// with it.
-    fn rebuild_langmap(&mut self) {
-        let spec = self
-            .controller
-            .as_ref()
-            .map(|c| c.engine().options().langmap().to_string())
-            .unwrap_or_default();
-        if spec.is_empty() {
-            self.langmap = None;
-            return;
-        }
-        match vim_core::keymap::LangmapTable::parse(&spec) {
-            Ok(table) => {
-                log::info!("langmap: loaded '{spec}'");
-                self.langmap = Some(table);
-            }
-            Err(err) => {
-                log::warn!("langmap: ignoring malformed '{spec}': {err:?}");
-                self.langmap = None;
-            }
-        }
-    }
 }
 
-/// Build a complete panel binding index from the builtins plus one vimrc.
+/// Build a complete panel binding index from the builtins plus one config.
 ///
 /// The pure half of [`GodotVimCore::rebuild_bindings`], lifted out because
 /// everything it decides is decidable without a `Gd<T>` — and everything the
@@ -1788,8 +1633,8 @@ impl GodotVimCore {
 /// any price.
 ///
 /// `lines` are the panel lines the load policy claimed from the active
-/// vimrc, with their line numbers. No lines covers three states that must
-/// all behave identically: no config file at all, `ProjectVimrc::Disabled`,
+/// config, with their entry numbers. No lines covers three states that must
+/// all behave identically: no config file at all, `ProjectConfig::Disabled`,
 /// and a file whose panel lines were all refused. The builtins are applied
 /// whatever `lines` holds, or a security setting, or simply having no
 /// config, would destroy the builtin Ctrl+hjkl defaults.
@@ -1807,14 +1652,14 @@ fn build_index(
     let mut index = crate::actions::bind::builtin_index(registry);
     let mut diagnostics = Vec::new();
     // The user layer, on top of the builtins. Two layers within ONE file —
-    // `config::path::resolve` picks exactly one vimrc (EditorSettings
+    // `user_config::path::resolve` picks exactly one config (EditorSettings
     // override, else res://, else user://), never several. Layering between
     // files is not a thing here and must not become one.
     crate::actions::bind::apply_lines(
         &mut index,
         registry,
         lines.iter().map(|(line, text)| (*line, text.as_str())),
-        &vim_core::keymap::MappingOwner::User,
+        &crate::keys::MappingOwner::User,
         source,
         crate::actions::bind::Provenance::User,
         &mut diagnostics,
@@ -1834,25 +1679,25 @@ mod build_index_tests {
     /// The shipped keyset with no user config at all — the zero-config case.
     fn builtin_count() -> usize {
         let reg = specs::registry();
-        build_index(&reg, &[], "user://.godot-vimrc").0.len()
+        build_index(&reg, &[], "user://godot-helix.toml").0.len()
     }
 
     #[test]
     fn no_config_file_still_yields_the_builtin_keyset() {
         // The regression this function's shape exists to prevent: reading the
-        // vimrc INSIDE the `if let Some(text)` and building the builtins there
-        // too means a user with no config — or with `ProjectVimrc::Disabled` —
+        // config INSIDE the `if let Some(text)` and building the builtins there
+        // too means a user with no config — or with `ProjectConfig::Disabled` —
         // loses Ctrl+hjkl entirely.
         assert!(
             builtin_count() > 0,
-            "the builtin defaults must load with no vimrc"
+            "the builtin defaults must load with no config"
         );
         let reg = specs::registry();
-        let (index, diagnostics) = build_index(&reg, &[], "user://.godot-vimrc");
+        let (index, diagnostics) = build_index(&reg, &[], "user://godot-helix.toml");
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert!(
             index
-                .rule_for("panel", &[vim_core::keymap::KeyEvent::ctrl('h')])
+                .rule_for("panel", &[crate::keys::KeyEvent::ctrl('h')])
                 .is_some(),
             "panel <C-h> is a shipped default and must survive the no-file path"
         );
@@ -1864,7 +1709,7 @@ mod build_index_tests {
         let (index, diagnostics) = build_index(
             &reg,
             &lines("panelmap dock q godotvim.item.activate\n"),
-            "user://.godot-vimrc",
+            "user://godot-helix.toml",
         );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert_eq!(
@@ -1875,9 +1720,9 @@ mod build_index_tests {
         assert!(index
             .rule_for(
                 "dock",
-                &[vim_core::keymap::KeyEvent::new(
-                    vim_core::keymap::Key::Char('q'),
-                    vim_core::keymap::Modifiers::NONE,
+                &[crate::keys::KeyEvent::new(
+                    crate::keys::Key::Char('q'),
+                    crate::keys::Modifiers::NONE,
                 )]
             )
             .is_some());
@@ -1895,12 +1740,12 @@ mod build_index_tests {
                 "panelmap dock q godotvim.item.activate\n\
                  panelmap dock w godotvim.item.nextt\n",
             ),
-            "res://.godot-vimrc",
+            "res://.godot-helix.toml",
         );
         assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
         let rendered = diagnostics[0].to_string();
         assert!(
-            rendered.starts_with("res://.godot-vimrc:2:"),
+            rendered.starts_with("res://.godot-helix.toml:2:"),
             "the diagnostic must name the file and the line: {rendered}"
         );
         assert_eq!(

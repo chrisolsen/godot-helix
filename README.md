@@ -1,30 +1,33 @@
 <p align="center">
-  <img src="media/icon.png" alt="GodotVim Logo" width="128" height="128" />
+  <img src="media/icon.png" alt="GodotHelix Logo" width="128" height="128" />
 </p>
 
-<h1 align="center">GodotVim</h1>
+<h1 align="center">GodotHelix</h1>
 
 <p align="center">
-  <b>Vim emulation for Godot's built-in script editor.</b>
+  <b>Helix emulation for Godot's built-in script editor.</b>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Godot-4.5%2B-478cbf?logo=godot-engine&logoColor=white" alt="Requires Godot 4.5 or newer">
-  <a href="https://store.godotengine.org/asset/hmdfrds/godotvim/">
-    <img src="https://img.shields.io/badge/Godot%20Asset%20Store-GodotVim-478cbf?logo=godot-engine&logoColor=white" alt="Godot Asset Store listing">
+  <a href="https://store.godotengine.org/asset/chrisolsen/godothelix/">
+    <img src="https://img.shields.io/badge/Godot%20Asset%20Store-GodotHelix-478cbf?logo=godot-engine&logoColor=white" alt="Godot Asset Store listing">
   </a>
-  <a href="https://github.com/hmdfrds/godot-vim/actions/workflows/ci.yml">
-    <img src="https://github.com/hmdfrds/godot-vim/actions/workflows/ci.yml/badge.svg" alt="CI">
+  <a href="https://github.com/hmdfrds/godot-helix/actions/workflows/ci.yml">
+    <img src="https://github.com/hmdfrds/godot-helix/actions/workflows/ci.yml/badge.svg" alt="CI">
   </a>
-  <img src="https://img.shields.io/github/license/hmdfrds/godot-vim" alt="License">
+  <img src="https://img.shields.io/github/license/hmdfrds/godot-helix" alt="License">
 </p>
 
 <p align="center">
-  <img src="media/hero.gif" alt="GodotVim Demo" width="800" />
+  <img src="media/hero.gif" alt="GodotHelix Demo" width="800" />
 </p>
 
 ---
-
+GodotHelix brings [Helix](https://helix-editor.com)-style modal editing to
+Godot's script editor: select first, then act. It runs inside Godot's own
+`CodeEdit`, so Godot's auto-indent, auto-closing brackets, code completion,
+breakpoints and folding keep working.
 
 ## Requirements
 
@@ -38,52 +41,186 @@ do nothing, because they use an API Godot added in 4.6.
 
 ## Installation
 
+The addon folder is `addons/godot_helix/` and the plugin is listed as
+**GodotHelix**. Its settings live under **Editor Settings > Plugins >
+GodotVim**, the name they had before GodotHelix, so existing settings carry
+over. Coming from GodotVim, remove the old copy first: see
+[docs/UPGRADING.md](docs/UPGRADING.md).
+
 ### From the Godot asset library
 
-1. In your project, open the asset library tab and search for **GodotVim**. The
-   listing is at
-   [store.godotengine.org/asset/hmdfrds/godotvim](https://store.godotengine.org/asset/hmdfrds/godotvim/).
+1. In your project, open the asset library tab and search for **GodotHelix**.
+   The listing is at
+   [store.godotengine.org/asset/chrisolsen/godothelix](https://store.godotengine.org/asset/chrisolsen/godothelix/).
 2. **Download**, then **Install** with **Ignore asset root** left checked.
    Unchecking it puts the files in the wrong place.
-3. **Project > Project Settings > Plugins**, enable **GodotVim**.
+3. **Project > Project Settings > Plugins**, enable **GodotHelix**.
 4. Restart the editor.
 
 ### From a release zip
 
-1. Download `godot-vim-vX.Y.Z.zip` from the
-   [releases page](https://github.com/hmdfrds/godot-vim/releases/latest).
-2. Extract it. The folder inside contains `addons/` and nothing else. `LICENSE`,
-   `README.md`, `docs/` and `.godot-vimrc.example` all live inside
-   `addons/godot_vim/`, so installing the addon cannot overwrite anything in
-   your project root.
-3. Copy `addons/godot_vim/` into your project, giving
-   `<your-project>/addons/godot_vim/`.
-4. **Project > Project Settings > Plugins**, enable **GodotVim**.
+1. Download the release zip (`godot-helix-vX.Y.Z.zip`) from the
+   [releases page](https://github.com/hmdfrds/godot-helix/releases/latest).
+2. Extract it. The folder inside contains `addons/` and nothing else.
+   `LICENSE`, `README.md`, `docs/` and `.godot-helix.toml.example` all live
+   inside `addons/godot_helix/`, so installing the addon cannot overwrite
+   anything in your project root.
+3. Copy `addons/godot_helix/` into your project, giving
+   `<your-project>/addons/godot_helix/`.
+4. **Project > Project Settings > Plugins**, enable **GodotHelix**.
 5. Restart the editor.
-
-Every release also publishes a `.sha256` beside each binary, a CycloneDX SBOM, a
-VirusTotal scan result and a GitHub build provenance attestation.
 
 ## Quick start
 
-Open any script. The caret turns into a block and a mode indicator appears at the
-bottom right of the editor. That indicator is how you know the plugin is running.
+Open any script. The caret turns into a block and a mode indicator (`NOR`)
+appears at the bottom right of the editor. That indicator is how you know the
+plugin is running.
 
 | Keys | What happens |
 |------|--------------|
-| `i` | Enter Insert mode |
-| `Escape` | Return to Normal mode |
-| `dd` | Delete the current line |
-| `ci"` | Change the text inside quotes |
-| `/pattern` | Search forward |
-| `:w` | Save the file |
+| `i` / `a` | Insert before / after the selection (`INS`) |
+| `Esc` | Back to Normal mode (`NOR`) |
+| `w`, `b`, `e` | Select to the next word start, previous word start, next word end |
+| `x` | Select the line; press again to add the next line |
+| `d` | Delete the selection |
+| `c` | Change the selection: delete it and enter Insert mode |
+| `v` | Select mode (`SEL`): motions extend the selection |
+| `/pattern` | Search forward; `n` and `N` select the next and previous match |
+| `%` then `s` | Select every match of a regex in the whole file, one cursor each |
+| `u` / `U` | Undo / redo |
+| `:w` | Save the script |
 | `:run` | Run the project (F5) |
-| `Ctrl+h/j/k/l` | Move focus between Godot panels |
+| `space f` | Godot's Quick Open |
+| `Ctrl+h/j/k/l` | Move focus between Godot's panels |
 
-Nothing needs configuring; the plugin works with no config file at all. When you
-do want one, `:mkvimrc` writes `res://.godot-vimrc` with all 20 built-in presets
-listed and commented out, and `:mappings` opens a dialog that edits the same file
-for you.
+The keymap is Helix's default keymap:
+[docs.helix-editor.com/keymap.html](https://docs.helix-editor.com/keymap.html).
+[docs/REFERENCE.md](docs/REFERENCE.md) lists every key as GodotHelix runs it.
+Nothing needs configuring; the plugin works with no config file at all.
+
+## Differences from Helix
+
+GodotHelix is Helix's keymap and selection model on top of Godot's editor, not
+Helix itself. What differs:
+
+- **Insert mode is Godot's.** Godot types your text, so auto-indent,
+  auto-closing brackets and completion work as in vanilla Godot. Only the keys
+  Helix binds in Insert mode reach GodotHelix: `Esc`, `C-s`, `C-x`, `C-r`,
+  `C-w`, `A-backspace`, `A-d`, `A-del`, `C-u`, `C-k`, `C-h`, `C-d` and `C-j`.
+  On the completion popup, `C-n` and `C-p` move, `C-y` accepts and `C-e`
+  closes it; Enter, Tab and the arrows do what Godot does.
+- **No syntax tree, no language server.** Tree-sitter commands (`A-p`, `A-n`,
+  `A-a`, `A-I`, `A-e`, `A-b`, `]f`, `]t`, `]a`, `]c`, `]T` and their `[`
+  forms), jump labels (`gw`), change navigation (`]g`, `[g`), the jumplist,
+  changed-file, workspace-symbol and diagnostics pickers, rename, code actions,
+  references (`gr`, `space h`), `gf`, `gm` and diagnostic navigation show an
+  error in the status bar. `A-o` and `A-i` expand and shrink the selection by
+  bracket and quote pairs instead.
+- **Godot fills in where it can.** `space f` and `space F` open Quick Open,
+  `space b` Quick Open Script, `space s` Go to Function, `space /` Find in
+  Files, `space ?` the Command Palette, `space k` the documentation tooltip.
+  `gd`, `gy` and `gi` use Godot's go to definition, `=` runs Godot's Auto
+  Indent, `ga` goes back in the script history, `gn` and `gp` switch script
+  tabs.
+- **Windows are Godot's panels.** There are no splits. `C-w h/j/k/l` (and
+  `space w h/j/k/l`) move focus between Godot's panels, `C-w w` cycles them,
+  `C-w q` closes the script tab.
+- **Undo.** `u` and `U` are GodotHelix's own history, one step per insert.
+  Ctrl+Z and Ctrl+Y are not bound, so they still run Godot's undo and redo.
+- **`.` repeats the last insert** by replaying its keys. Text Godot inserted
+  from the completion popup is not replayed as the completed text.
+- **The clipboard.** `space y`, `space p` and the rest, and the `"+` and `"*`
+  registers, are the system clipboard; plain `y` and `p` are not.
+- **Key chords Helix does not bind go to Godot**, so F5, Ctrl+Z and your own
+  editor shortcuts work in Normal mode. Note that Helix binds `C-s` (save
+  selection), `C-c` (toggle comments), `C-a` and `C-x` (increment, decrement)
+  and `C-f`, `C-b`, `C-u`, `C-d`, `C-i`, `C-o` itself; remap them in
+  `config.toml` if you want Godot's meaning back.
+- **The mouse.** A click or drag sets the selection; a drag in Normal mode is
+  a selection, as in Helix. Alt+click carets become extra selections.
+
+## Godot commands
+
+| Command | What it does |
+|---------|--------------|
+| `:w`, `:wq`, `:q`, `:q!`, `:wa` | Save, save and close, close the script tab, discard, save all |
+| `:o {path}`, `:bn`, `:bp`, `:bc` | Open a file, next and previous script tab, close the tab |
+| `:run`, `:runcurrent`, `:stop` | Run the main scene, run the current scene, stop |
+| `:GodotBreakpoint`, `:next`, `:stepin`, `:cont`, `:pause` | Debugger |
+| `:Scene`, `:FileSystem`, `:Inspector`, `:Output`, `:Script` | Focus a dock or the Script editor |
+| `:zen`, `:unzen` | Distraction-free mode |
+| `:sort`, `:rsort`, `:N`, `:sh {cmd}` | Sort, go to line `N`, run a shell command |
+| `:config-new`, `:config-open`, `:config-reload` | Write, open and reload your config |
+
+Outside the script editor, the docks have keys of their own: `j`/`k`/`h`/`l`
+navigate a focused dock, `/` jumps to its filter box and `Esc` returns to the
+script; in the FileSystem dock `a` creates, `d` deletes, `r` renames, `y`
+copies the path and `R` rescans; in the Debugger `J` and `K` walk stack frames,
+`G` jumps to the deepest and `y` copies the row. All of them are rebindable.
+
+[All `:` commands](docs/REFERENCE.md#-commands) ·
+[Godot commands](docs/REFERENCE.md#godot-commands) ·
+[Panel key bindings](docs/REFERENCE.md#panel-key-bindings)
+
+<p align="center">
+  <img src="media/dock_filesystem.gif" alt="Panel navigation" width="800" />
+  <br><em>Ctrl+h/j/k/l between docks, then keys inside them</em>
+</p>
+
+## Configuration
+
+GodotHelix reads one `config.toml`-style file in
+[Helix's remapping format](https://docs.helix-editor.com/remapping.html), plus
+`[panel]` tables for Godot's docks and panels. Run `:config-new` to write an
+annotated starter to `user://godot-helix.toml`, `:config-open` to open it, and
+`:config-reload` after you save it; nothing reloads on its own.
+
+```toml
+[keys.normal]
+"C-s" = ":w"                                        # save, as most editors do
+F5 = ":run"
+"A-x" = ["extend_line_below", "delete_selection"]
+g = { q = ":wq" }                                   # add to the g menu
+
+[keys.insert]
+j = { k = "normal_mode" }                           # jk leaves Insert mode
+
+[panel."dock.filesystem"]
+n = "godotvim.fs.create"                            # keys outside the editor
+a = false                                           # remove a shipped binding
+```
+
+Exactly one file is read, the first one found:
+
+1. **Editor Settings > Plugins > GodotVim > Mapping > Config File Path**, if
+   you set it
+2. `res://.godot-helix.toml`, committed with the project
+3. `user://godot-helix.toml`, in the project's user data folder
+
+Problems are printed to Output and summarized in the status bar; a bad entry
+costs only itself.
+
+[Config reference](docs/REFERENCE.md#configtoml) ·
+[Panel bindings](docs/REFERENCE.md#panel-key-bindings) ·
+[All settings](docs/REFERENCE.md#settings) ·
+[`.godot-helix.toml.example`](.godot-helix.toml.example)
+
+## Locked down by default
+
+GodotHelix is a native extension, so it ships restrictive:
+
+- Shell execution is **Disabled**. `|`, `!`, `$`, their `A-` forms and `:sh`
+  say "Shell commands are off" until you turn on **Security > Shell
+  Execution**.
+- File access is **ProjectOnly**. `:w {path}` and `:open` stay inside `res://`
+  and `user://`.
+- A `res://.godot-helix.toml` committed to the project is **Sandboxed**
+  (**Security > Project Vimrc**): its remaps to `:` command lines, such as
+  `":run"`, and its `[panel]` bindings are dropped and listed in Output. `Disabled` skips the file;
+  `Trusted` loads all of it.
+
+All three are settings, and a project cannot change them through its Editor
+Settings overrides. [Security](docs/REFERENCE.md#security)
 
 ## The Android editor (experimental)
 
@@ -92,7 +229,7 @@ project on the device. Support is experimental, and it is made for a hardware
 keyboard, Bluetooth or USB.
 
 - **Chords use Ctrl.** Android keeps Cmd and Meta for itself, so Godot never
-  sees them: `<C-w>`, `<C-r>` and the rest are Ctrl. Alt (Option on a Mac
+  sees them: `C-w`, `C-r` and the rest are Ctrl. Alt (Option on a Mac
   keyboard) is Alt.
 - **Esc may act only when you release it.** Keyboard apps such as SwiftKey
   take the press of Esc and pass on only the release, so a release that had
@@ -100,212 +237,54 @@ keyboard, Bluetooth or USB.
 - **Back is Esc** in the script editor, the Back key and the back gesture
   alike. **Input > Back As Escape**, a setting only the Android editor lists,
   turns that off.
-- **The on-screen keyboard works in Insert mode only, and only as well as it
-  can.** It sends every key as a change to the text, which Normal mode would
-  run as commands, so it is off outside Insert and Replace mode, and off
+- **The on-screen keyboard works in Insert mode and in prompts only, and only
+  as well as it can.** It sends every key as a change to the text, which
+  Normal mode would run as commands, so it is off elsewhere, and off
   altogether while a hardware keyboard is connected. In Insert mode, tap the
   editor to bring it up; turning off word prediction in the keyboard app
-  helps. It has no Esc, and Back closes it first: press Back again, or map
-  one, such as `inoremap jk <Esc>`. Leaving Insert with Back after the
-  keyboard was up can leave the keyboard app holding the input, so the next
-  keys go through it, until you tap the editor. Leaving with `Ctrl+[` avoids
-  that.
+  helps. It has no Esc, and Back closes it first: press Back again, or map a
+  sequence such as `j = { k = "normal_mode" }` in `[keys.insert]`. Leaving
+  Insert with Back after the keyboard was up can leave the keyboard app
+  holding the input, so the next keys go through it, until you tap the
+  editor. Leaving with `Ctrl+[` avoids that.
 - **Touch.** A tap moves the cursor and a double tap selects a word, as a
   mouse click does, and a one-finger drag selects text rather than scrolling.
   The touch actions panel's Undo, Redo, Cut, Copy and Paste buttons send
   Ctrl+Z, Ctrl+Y, Ctrl+X, Ctrl+C and Ctrl+V, so they do what those keys do in
-  Vim (Ctrl+V starts Visual block mode), not what their labels say. The panel
+  the current mode: in Normal mode Ctrl+X decrements a number and Ctrl+C
+  toggles a comment, as in Helix, while the others reach Godot. The panel
   hides while a hardware keyboard is connected.
 
-To read GodotVim's log on a computer, see
+To read GodotHelix's log on a computer, see
 [docs/DEBUGGING.md](docs/DEBUGGING.md#in-the-android-editor).
 
-## Features
+## Cursor, status bar and gutter
 
-### The full Vim grammar
-
-```
-[count] [register] operator [count] motion/textobject
-```
-
-`d2w`, `ci"`, `gUiw`, `>ap`. Operators compose with motions and text objects the
-way they do in Vim. Counts multiply, registers route the output, and `.` repeats
-the last edit, including multi-key operator sequences.
-
-Text objects include `iw`/`aw`, `ip`/`ap`, the quote and bracket pairs, and the
-aggregate objects `ib` (tightest enclosing bracket, `<>` included), `iq` (any
-quote), `ii` (indent level), `im` (symbol) and `ie` (entire buffer). Visual block
-supports `I` and `A`. Surround is built in: `ys{motion}{char}`, `ds{char}`,
-`cs{old}{new}`. For multiple cursors, `gb` adds one at the next match of the word
-under the cursor, `gB` at the previous, `gs` skips one, and carets you added with
-the mouse are imported before each keystroke, so Godot's multi-caret editing and
-Vim's stay in sync. The status bar shows the count, for example
-`NORMAL (3 cursors)`.
-
-[Motions](docs/REFERENCE.md#motions) ·
-[Operators](docs/REFERENCE.md#operators) ·
-[Text objects](docs/REFERENCE.md#text-objects) ·
-[Registers and macros](docs/REFERENCE.md#registers-and-macros)
-
-### Built for Godot
-
-- **`:run`** and **`:runcurrent`** launch scenes, **`:stop`** stops them
-- **`:GodotBreakpoint`** toggles a breakpoint, **`:next`** and **`:stepin`** step
-- **`Ctrl+h/j/k/l`** moves focus between the script editor, scene tree, inspector and FileSystem dock. From inside a dock, **`Escape`** returns focus to the editor.
-- **`h/j/k/l`** navigate a focused dock, **`/`** jumps to its search box
-- **FileSystem dock**: `a` create file or directory, `d` delete, `r` rename, `y` yank path, `R` refresh
-- **Debugger dock**: `J` and `K` walk stack frames and breakpoints, `G` jumps to the deepest frame, `y` yanks the row
-- **`gd`** goes to a definition, **`K`** opens Godot's documentation tooltip for the symbol under the cursor
-- **The completion popup works as in Godot**: it opens after Code Complete Delay, and Enter, Tab and the arrows do what your Editor Settings > Shortcuts say. **`Ctrl-N`** and **`Ctrl-P`** cycle it, **`Ctrl-Y`** accepts and **`Ctrl-E`** dismisses it
-- **`Ctrl-O`** and **`Ctrl-I`** follow the jump list across tabs, not just inside one file
-- **`Ctrl-W h/j/k/l`** and **`Ctrl-W w`** move and cycle focus from the script editor
-- **`:zen`** toggles distraction-free mode
-
-All 26 of the panel, dock, FileSystem, debugger, searchbox and completion
-bindings ship as config lines rather than hardcoded match arms, so `panelunmap`
-and `panelmap` in your `.godot-vimrc` replace any of them. `:panelmap` prints
-every live binding in the exact syntax you would paste back into a vimrc.
-
-[All Godot commands](docs/REFERENCE.md#custom-commands) ·
-[Panel key bindings](docs/REFERENCE.md#panel-key-bindings-panelmap)
-
-<p align="center">
-  <img src="media/dock_filesystem.gif" alt="Panel navigation" width="800" />
-  <br><em>Ctrl+h/j/k/l between docks, then Vim keys inside them</em>
-</p>
-
-<p align="center">
-  <img src="media/docs.gif" alt="Go-to-definition and hover docs" width="800" />
-  <br><em>K for the documentation tooltip, gd for go-to-definition</em>
-</p>
-
-### Search, replace and history
-
-Search is incremental, and `:s/old/new/g` highlights every match region in yellow
-while you are still typing the pattern, so you see what will change before
-pressing Enter. Set **Inccommand** to `off` if you would rather not have the
-preview. `:g`, `:v`, `:norm`, `:sort`, `:retab` and `:center` are all available.
-
-Undo is a tree, not a line: `:undolist` lists the branches, `:undotree` draws
-one, `g-` and `g+` walk it, and `:earlier` and `:later` take a count, a time
-(`10s`, `5m`, `1h`) or a save point (`1f`). Folds respond to `zo`, `zc`, `za`,
-`zM` and `zR`. Marks are local and global, and `:marks`, `:jumps`, `:changes`,
-`:reg` and `:messages` show the current state.
-
-[Ex commands](docs/REFERENCE.md#standard-ex-commands) ·
-[Undo tree](docs/REFERENCE.md#undo-tree) ·
-[Folds](docs/REFERENCE.md#fold-commands)
-
-<p align="center">
-  <img src="media/incremental_search_replace.gif" alt="Incremental search and replace" width="800" />
-  <br><em>Live match highlighting as you type the substitution pattern</em>
-</p>
-
-### Cursor, status bar and gutter
-
-A GLSL difference-blend shader draws the cursor over Godot's native caret, so it
-stays readable on any theme. Four shapes: block in Normal and Visual, beam in
-Insert, underline in Replace, and a half block while a delete, change, yank or
-case operator is pending. Each mode has its own colour, and a pending operator
-rotates the cursor's hue, so a waiting `d`, `c`, `y`, `>` and `gU` each look
-different. Blink and line highlighting come from Godot's own settings under
-`text_editor/appearance/caret/`, not from GodotVim.
-
-The status bar is a floating overlay at the bottom right: mode, command line,
-messages, a recording indicator, the pending command (`d2` while it waits for a
-motion) and pending mapping keys. The line-number column has four modes and
+A GLSL difference-blend shader draws the cursor over Godot's caret, so it
+stays readable on any theme: a block in Normal and Select mode, a beam in
+Insert mode and in prompts, each mode in its own colour. The status bar is a
+floating overlay at the bottom right: the mode (`NOR`, `INS`, `SEL`), the keys
+typed so far (`NOR  g`), the selection count (`NOR (3 cursors)`), prompts
+(`:`, `search:`, `select:`, `split:`, `keep:`, `pipe:` ...), messages, and
+`recording @q` while a macro records. The line-number column has four modes and
 defaults to Hybrid; only the numbers change, so Godot's breakpoint and fold
-gutters stay as they are. Yanked text flashes for 150 ms by default.
+gutters stay as they are.
 
-[Cursor](docs/REFERENCE.md#custom-cursor) ·
 [Status bar](docs/REFERENCE.md#status-bar) ·
-[Line numbers](docs/REFERENCE.md#line-numbers)
-
-### Locked down by default
-
-GodotVim is a native extension, so it ships restrictive:
-
-- Shell execution is **Disabled**. `:!` is blocked until you turn it on.
-- File access is **ProjectOnly**. `:w`, `:r` and `:e` stay inside `res://` and `user://`.
-- A `.godot-vimrc` committed to the project is **Sandboxed**. Each command is
-  judged as it will run, against an allowlist: most `set` and `setlocal`
-  options (not the `shell*` and `*prg` options, `langmap` or `langremap`),
-  `filetype` lines, `let mapleader`, the `noremap` forms, `unmap`, `echo`,
-  `panelunmap`, and `panelmap` lines targeting a registered `godotvim.*`
-  action. A mapping passes only when everything its keys can run would: no
-  shell, `:source`, `:normal`, register, `<expr>`, write to a named file,
-  editor shortcut or GodotVim command such as `:run`. Everything else,
-  including the recursive `map` forms, is refused and listed in Output with
-  its line and reason; the file is never changed. A `user://.godot-vimrc` is
-  trusted, though no vimrc runs editor commands such as `:w` or `:!`.
-
-All three are settings, and a project cannot change them through its Editor
-Settings overrides. [Security](docs/REFERENCE.md#security)
-
-
-## Configuration
-
-Run `:mkvimrc` to write a starter `res://.godot-vimrc`, or copy
-[`.godot-vimrc.example`](.godot-vimrc.example) to your project root and edit it:
-
-```vim
-let mapleader = " "
-set timeoutlen=500
-
-nnoremap <Leader>w :save<CR>
-inoremap jk <Esc>
-vnoremap < <gv
-vnoremap > >gv
-
-" Keys outside the script editor are rebindable too:
-panelunmap dock j
-panelmap <physical> dock n godotvim.item.next
-```
-
-**After editing the file by hand, run `:source`.** There is no file watcher.
-Saving in your editor does not reload the config. The `:mappings` dialog is the
-only thing that applies changes on its own. `:source` re-reads the whole file
-from disk, so save it first if it is open in the script editor. Mappings,
-abbreviations and the leader are rebuilt from the file, as after a restart: one
-you deleted is gone, and so is one you made with `:map` since. An option you
-deleted keeps its value until you restart or `:set` it back, as in Vim. A line
-that fails is listed in Output and `:messages` with its line number, and the
-status bar counts them. Wrap lines meant only for Vim in `if !has('godot')` …
-`endif`.
-
-Exactly one config file is read, and the first one found wins:
-
-1. **Editor Settings > Plugins > GodotVim > Mapping > Config File Path**, if you set it
-2. `res://.godot-vimrc`, committed with the project
-3. `user://.godot-vimrc`, per user, shared by every project
-
-They do not layer. If `res://.godot-vimrc` exists, `user://.godot-vimrc` is never
-read.
-
-Twenty presets ship disabled, among them `jk` for Escape and `<Space>w` for
-`:save`. Toggle them from `:mappings`, or uncomment them in the file.
-
-[Config syntax](docs/REFERENCE.md#godot-vimrc-syntax) ·
-[Panel bindings](docs/REFERENCE.md#panel-key-bindings-panelmap) ·
-[Presets](docs/REFERENCE.md#preset-mappings) ·
-[All settings](docs/REFERENCE.md#settings)
-
-<p align="center">
-  <img src="media/mappings.gif" alt="Mappings dialog" width="800" />
-  <br><em>Toggling presets and editing mappings with :mappings</em>
-</p>
+[Line numbers](docs/REFERENCE.md#line-numbers) ·
+[Cursor](docs/REFERENCE.md#cursor)
 
 ## Building from source
 
 With a stable Rust toolchain on Linux, macOS or Windows:
 
 ```bash
-git clone --depth 1 https://github.com/hmdfrds/godot-vim
-cd godot-vim
+git clone --depth 1 https://github.com/hmdfrds/godot-helix
+cd godot-helix
 ./scripts/assemble-addon.sh
 ```
 
-That builds the library and writes a ready-to-copy `dist/addons/godot_vim/`.
+That builds the library and writes a ready-to-copy `dist/addons/godot_helix/`.
 It is the same script the release workflow runs, so what you get is what a
 release contains. What to expect from the build, and the per-platform notes,
 are in [docs/BUILDING.md](docs/BUILDING.md).
@@ -316,47 +295,47 @@ Settings live under **Editor Settings > Plugins > GodotVim**.
 
 | Problem | What to check |
 |---------|---------------|
-| The plugin is not in the plugin list | `addons/godot_vim/` must hold `plugin.cfg`, `godot_vim.gdextension`, and `bin/` with the library for your platform. Release zips include it; a git clone does not. If `addons/` is missing entirely after an asset library install, **Ignore asset root** was unchecked. |
-| No keys work at all | **Enabled** must be `true`. It is a per-user editor setting, so it applies to every project you open with this installation, and **Project Settings > Plugins** is what turns the plugin off for one project only. **Cursor > Enabled** is a different setting and only affects the cursor overlay. |
-| One key does nothing | Check **Input > Passthrough Keys**. A key listed there is handed straight to Godot on purpose. Passthrough Keys apply only in the script editor, not in docks. |
-| A key works on QWERTY but not for you | Layout matters. In `panelmap` lines the `<physical>` flag matches the US-QWERTY key position; without it the binding follows the character your layout produces. Several past defects reproduced only on Colemak, Dvorak or AZERTY. |
-| A dock or panel key does nothing | Run `:panelmap` with no argument from the editor. It lists every live binding by surface (`dock`, `dock.filesystem`, `panel`, and so on) plus every config line that was rejected and why. Find [the surface your dock is](docs/REFERENCE.md#surfaces-and-why-deeper-wins) and check the key is bound there. `:` only works in the script editor, because the command line is part of it, so `:panelmap {key}` answers for the script editor, not for the dock. |
-| A `panelmap` line looks ignored | `:panelmap` with no argument lists every live binding plus every config line that was rejected and why. If yours is not listed at all the verb is misspelled: `panelmp` is never claimed as a panel line. Set **Log Level** to `Warn` to watch rejections as the file loads. |
-| `.godot-vimrc` is not loading | Only one file is read. If **Mapping > Config File Path** is set it wins, and your `res://.godot-vimrc` is never seen. If **Security > Project Vimrc** is `Disabled`, a project file is skipped entirely, and `:source` says so. After a hand edit, run `:source`. |
-| Lines in a committed config do nothing | Output lists the first 100 refused commands and errors of a load with their lines and reasons (`E48: Not allowed in sandbox`) and counts the rest. Under the default `Sandbox` policy a `res://.godot-vimrc` runs only commands on its allowlist; the recursive `map`, `nmap`, `vmap`, `imap`, `omap` and `cmap` forms are refused whatever they map to, and so are mappings to GodotVim's own commands such as `:run` or `:save`. Use the `noremap` forms, or put the lines in your own vimrc (Mapping > Config File Path, or `user://.godot-vimrc` when the project has none), or set **Security > Project Vimrc** to `Trusted` for a project you trust. |
-| Lines break by themselves while typing | By default nothing breaks: **Editor > Textwidth** is `0`, as in Vim (filter for `textwidth` in Editor Settings; it shows as **Textwidth** under **Godot Vim > Editor**). With a width set, only comments wrap in GDScript, shaders and C#, with their `#`, `##`, `//` or `///` leader, and code never does; JSON, `.cfg`, YAML and XML values never wrap; Markdown, `.txt` and TOML files wrap as prose, as in Vim, and so does a file with no filetype, such as a `.log`. That comes from the [filetype plugins](docs/REFERENCE.md#filetype-plugins). If code still wraps in one script, it has `t` in its own `formatoptions`: from a `:setlocal fo+=t` or `:set fo+=t` run in it, or from a vimrc `set fo+=t` sourced again (`:source`, or saving key mappings) while it was the current script. `:setlocal fo-=t` fixes that script. Also check whether **Editor > Filetype Plugin** is off. A vimrc `set fo+=t` alone does not make code wrap at startup, because the plugins drop `t` per script. Set Textwidth to `0` to stop all wrapping, or use `:set fo-=t` / `:setlocal fo-=t` the Vim way. `gq` still formats, at 79 columns when the width is `0`. |
-| Clipboard does not sync | Turn on **Editor > Clipboard Enabled**; it is off by default. With it on, plain `y` and `p` use the system clipboard too. `"+y` and `"+p` reach it either way. |
-| The cursor does not render | The overlay uses a GLSL shader. Set **Cursor > Enabled** to `false` to fall back to Godot's native caret. |
-| macOS: held keys do not repeat | macOS's Press and Hold accent picker interferes. Run `defaults write org.godotengine.godot ApplePressAndHoldEnabled -bool false` in Terminal and restart Godot. GodotVim falls back to the physical key when macOS sends no character, but turning Press and Hold off is more reliable. |
-| Vim is active in the shader editor | Intentional. GodotVim attaches to every `CodeEdit` in the editor. `:w`, `:wq`, `:x`, `ZZ`, `:wqa` and `:save` stop there with `E382` instead of saving, because they save the script editor's current script; save a shader with the Shader Editor's own Save. |
-| A headless `godot --import` of a fresh checkout crashes on exit (signal 11, exit code 134) | A Godot bug that hits any GDExtension that registers classes ([godotengine/godot#111048](https://github.com/godotengine/godot/issues/111048)). When a project has no `.godot/` folder yet, the first scan loads the extension, and Godot crashes if it quits right after. The import has finished by then. Run it a second time: `.godot/extension_list.cfg` now lists the extension and Godot exits cleanly. |
+| The plugin is not in the plugin list | `addons/godot_helix/` must hold `plugin.cfg`, `godot_helix.gdextension`, and `bin/` with the library for your platform. Release zips include it; a git clone does not. If `addons/` is missing entirely after an asset library install, **Ignore asset root** was unchecked. |
+| No keys work at all | **Enabled** must be `true`. It is a per-user editor setting, so it applies to every project you open with this installation; **Project Settings > Plugins** turns the plugin off for one project only. **Cursor > Enabled** is a different setting and only affects the cursor overlay. |
+| One key does nothing | Check **Input > Passthrough Keys**: a key listed there is handed straight to Godot. If the status bar shows an error such as "... is not available in Godot", the key needs something Godot does not have; see [Not available in Godot](docs/REFERENCE.md#not-available-in-godot). |
+| A Ctrl key does Helix's thing, not Godot's | Helix binds `C-s`, `C-c`, `C-a`, `C-x`, `C-f`, `C-b`, `C-u`, `C-d`, `C-i` and `C-o` in Normal mode. Remap the key in `[keys.normal]`, for example `"C-s" = ":w"`, or list it in Passthrough Keys. |
+| A key works on QWERTY but not for you | Layout matters. In `[panel]` tables the `physical` flag matches the US-QWERTY key position; without it the binding follows the character your layout produces. |
+| A dock or panel key does nothing | Run `:panelmap` with no argument from the script editor. It lists every live binding by surface (`dock`, `dock.filesystem`, `panel`, and so on) plus every `[panel]` entry that was rejected and why. `:panelmap {key}` answers for the script editor only, because `:` only works there. |
+| `config.toml` changes do nothing | Run `:config-reload` after saving; nothing watches the file. Only one file is read: if **Mapping > Config File Path** is set it wins, and `res://.godot-helix.toml` wins over `user://godot-helix.toml`. If **Security > Project Vimrc** is `Disabled`, a project file is skipped. Problems are listed in Output. |
+| Remaps in a committed config are dropped | Under the default `Sandbox` policy, remaps in `res://.godot-helix.toml` to `:` command lines (`":run"`, `":w"`) are dropped and listed in Output. Remaps to command names still load. Put such remaps in a file you name in Config File Path, or set **Security > Project Vimrc** to `Trusted` for a project you trust. |
+| The cursor does not render | The overlay uses a GLSL shader. Set **Cursor > Enabled** to `false` to fall back to Godot's caret. |
+| macOS: held keys do not repeat | macOS's Press and Hold accent picker interferes. Run `defaults write org.godotengine.godot ApplePressAndHoldEnabled -bool false` in Terminal and restart Godot. |
+| The keys work in the shader editor | Intentional: GodotHelix attaches to every `CodeEdit` in the editor. `:w`, `:wq` and `:x` stop there with `E382` instead of saving, because they save the script editor's current script; save a shader with the Shader Editor's own Save. |
+| A headless `godot --import` of a fresh checkout crashes on exit (signal 11, exit code 134) | A Godot bug that hits any GDExtension that registers classes ([godotengine/godot#111048](https://github.com/godotengine/godot/issues/111048)). Run the import a second time: `.godot/extension_list.cfg` then lists the extension and Godot exits cleanly. |
 
 **Filing a bug.** Set **Log Level** to `Debug`, reproduce the problem, and paste
 the Output panel into the issue. Include your Godot version, your OS and your
-keyboard layout. [docs/DEBUGGING.md](docs/DEBUGGING.md) explains the
-one-line-per-keystroke log format and carries ready-made `grep` patterns, which
-is usually faster than reading a long log top to bottom.
+keyboard layout. [docs/DEBUGGING.md](docs/DEBUGGING.md) has ready-made `grep`
+patterns for a long log.
 
 ## Docs
 
-- [docs/REFERENCE.md](docs/REFERENCE.md), every motion, command, setting and `panelmap` rule
+- [docs/REFERENCE.md](docs/REFERENCE.md), every key, command, setting and panel binding rule
 - [docs/DEBUGGING.md](docs/DEBUGGING.md), reading a log and what to attach to a bug report
 - [docs/BUILDING.md](docs/BUILDING.md), compiling the plugin yourself
-- [`.godot-vimrc.example`](.godot-vimrc.example), an annotated starter config that ships with the addon
-- [docs/UPGRADING.md](https://github.com/hmdfrds/godot-vim/blob/main/docs/UPGRADING.md), coming from v0.x or v1.6.x
+- [`.godot-helix.toml.example`](.godot-helix.toml.example), an annotated starter config that ships with the addon
+- [docs/UPGRADING.md](https://github.com/hmdfrds/godot-helix/blob/main/docs/UPGRADING.md), coming from GodotVim
 
 ## Architecture
 
 ```
-+----------------+     +----------+     +----------+
-| Godot CodeEdit | <-> |  Bridge  | <-> | vim-core |
-|                |     |  (gdext) |     | (Rust)   |
-+----------------+     +----------+     +----------+
++----------------+     +----------------------+     +--------------+
+| Godot CodeEdit | <-> |      Controller      | <-> | Helix engine |
+|                |     | src/helix_controller |     |  src/helix   |
++----------------+     +----------------------+     +--------------+
 ```
 
-[vim-core](https://github.com/hmdfrds/vim-core) is a standalone Vim engine: pure
-Rust, no Godot dependency. It turns keystrokes into `Effect` values, and this
-repository applies them to Godot. `Cargo.toml` pins it by tag.
+The Helix engine in `src/helix/` is plain Rust with no Godot dependency: it
+holds the text, the selections, the keymaps and the registers, and turns each
+key into effects (edits, selection changes, messages, requests to the host).
+The controller in `src/helix_controller/` feeds it keys from Godot, mirrors its
+edits and selections into the `CodeEdit`, and in Insert mode lets Godot type
+and catches the engine up from the editor's text.
 
 ## License
 

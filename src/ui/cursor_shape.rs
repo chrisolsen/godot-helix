@@ -16,7 +16,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use vim_core::primitives::{CursorShape, CursorStyle, Mode, Operator};
+use crate::types::{CursorShape, CursorStyle, Mode};
 
 use crate::bridge::code_edit_ext::CodeEditExt;
 use crate::bridge::codec;
@@ -73,10 +73,18 @@ pub(crate) fn compute_cursor_geometry(
     let font_size = editor.get_theme_font_size("font_size");
     let fallback_char_width = font.get_char_size('m' as u32, font_size).x.max(1.0);
 
-    let (line, col) = if let Some(lc) = override_pos {
-        (lc.line, lc.col)
-    } else {
-        (editor.get_caret_line(), editor.get_caret_column())
+    // An override cached from an earlier snapshot can outlive the text it
+    // was taken from (a reload, a find-and-replace): past the end of a line
+    // Godot logs an error rather than answer, so fall back to the caret.
+    let fits = |lc: &CharLineCol| {
+        lc.line >= 0
+            && lc.line < editor.get_line_count()
+            && lc.col >= 0
+            && lc.col <= editor.get_line(lc.line).len() as i32
+    };
+    let (line, col) = match override_pos.filter(fits) {
+        Some(lc) => (lc.line, lc.col),
+        None => (editor.get_caret_line(), editor.get_caret_column()),
     };
 
     let rect = editor.get_rect_at_line_column(line, col);
@@ -441,8 +449,6 @@ pub(crate) struct CursorColorMap {
     pub(crate) normal: Color,
     pub(crate) insert: Color,
     pub(crate) visual: Color,
-    pub(crate) replace: Color,
-    pub(crate) operator: Color,
     pub(crate) command: Color,
 }
 
@@ -453,127 +459,9 @@ impl Default for CursorColorMap {
             normal: defaults::cursor_normal(),
             insert: defaults::cursor_insert(),
             visual: defaults::cursor_visual(),
-            replace: defaults::cursor_replace(),
-            operator: defaults::cursor_operator(),
             command: defaults::cursor_command(),
         }
     }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Operator HSL tint — per-operator cursor color differentiation
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Returns the hue rotation in degrees for a given operator, used to
-/// visually differentiate the operator-pending cursor color.
-fn operator_hue_rotation(op: &Operator) -> f32 {
-    match op {
-        Operator::Delete => 0.0,
-        Operator::Change => 120.0,
-        Operator::Yank => 240.0,
-        Operator::Indent | Operator::Outdent | Operator::Reindent => 60.0,
-        Operator::ToggleCase
-        | Operator::Uppercase
-        | Operator::Lowercase
-        | Operator::Rot13
-        | Operator::Rot47 => 180.0,
-        Operator::Format | Operator::FormatKeepCursor | Operator::Filter => 300.0,
-        // Custom, Composed, CallOperatorFunc, and any future variants.
-        _ => 0.0,
-    }
-}
-
-/// Apply a per-operator hue shift to a base color. Converts RGB to HSL,
-/// rotates the hue by the operator's assigned rotation, and converts back.
-/// Alpha is preserved. Short-circuits when the rotation is zero.
-fn apply_operator_hue_shift(base: Color, op: &Operator) -> Color {
-    let rotation = operator_hue_rotation(op);
-    if rotation == 0.0 {
-        return base;
-    }
-
-    let (h, s, l) = rgb_to_hsl(base.r, base.g, base.b);
-    let new_h = (h + rotation) % 360.0;
-    let (r, g, b) = hsl_to_rgb(new_h, s, l);
-    Color::from_rgba(r, g, b, base.a)
-}
-
-/// Standard RGB to HSL conversion.
-/// R, G, B in [0, 1]. Returns H in [0, 360), S and L in [0, 1].
-fn rgb_to_hsl(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let l = (max + min) / 2.0;
-
-    if (max - min).abs() < f32::EPSILON {
-        // Achromatic (gray/black/white).
-        return (0.0, 0.0, l);
-    }
-
-    let d = max - min;
-    let s = if l > 0.5 {
-        d / (2.0 - max - min)
-    } else {
-        d / (max + min)
-    };
-
-    let h = if (max - r).abs() < f32::EPSILON {
-        let mut h = (g - b) / d;
-        if g < b {
-            h += 6.0;
-        }
-        h
-    } else if (max - g).abs() < f32::EPSILON {
-        (b - r) / d + 2.0
-    } else {
-        (r - g) / d + 4.0
-    };
-
-    (h * 60.0, s, l)
-}
-
-/// Standard HSL to RGB conversion.
-/// H in [0, 360), S and L in [0, 1]. Returns R, G, B in [0, 1].
-fn hsl_to_rgb(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
-    if s.abs() < f32::EPSILON {
-        // Achromatic.
-        return (l, l, l);
-    }
-
-    let q = if l < 0.5 {
-        l * (1.0 + s)
-    } else {
-        l + s - l * s
-    };
-    let p = 2.0 * l - q;
-    let h_norm = h / 360.0;
-
-    let r = hue_to_rgb(p, q, h_norm + 1.0 / 3.0);
-    let g = hue_to_rgb(p, q, h_norm);
-    let b = hue_to_rgb(p, q, h_norm - 1.0 / 3.0);
-
-    (r, g, b)
-}
-
-/// Helper for `hsl_to_rgb`: converts a single hue sector to an RGB channel.
-fn hue_to_rgb(p: f32, q: f32, t: f32) -> f32 {
-    let mut t = t;
-    if t < 0.0 {
-        t += 1.0;
-    }
-    if t > 1.0 {
-        t -= 1.0;
-    }
-    if t < 1.0 / 6.0 {
-        return p + (q - p) * 6.0 * t;
-    }
-    if t < 1.0 / 2.0 {
-        return q;
-    }
-    if t < 2.0 / 3.0 {
-        return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
-    }
-    p
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -974,18 +862,8 @@ impl VimCursor {
         let color = match mode {
             Mode::Normal => self.color_map.normal,
             Mode::Insert => self.color_map.insert,
-            Mode::Visual(_) => self.color_map.visual,
-            Mode::Select(_) => self.color_map.visual,
-            Mode::Replace | Mode::VirtualReplace => self.color_map.replace,
-            Mode::OperatorPending(ref op) => apply_operator_hue_shift(self.color_map.operator, op),
-            Mode::CommandLine => self.color_map.command,
-            _ => {
-                log::warn!(
-                    "VimCursor: unrecognized Mode variant {:?}, falling back to normal color",
-                    mode
-                );
-                self.color_map.normal
-            }
+            Mode::Select => self.color_map.visual,
+            Mode::Prompt => self.color_map.command,
         };
 
         if let Some(ref mut style) = self.cached_style {
@@ -1016,214 +894,10 @@ impl VimCursor {
                 visual.set_size(Vector2::new(self.beam_width, self.font_height));
                 visual.set_position(Vector2::new(0.0, 0.0));
             }
-            CursorShape::HorizontalBar => {
-                visual.set_size(Vector2::new(self.char_width, self.underline_height));
-                visual.set_position(Vector2::new(0.0, self.font_height - self.underline_height));
-            }
-            CursorShape::HalfBlock => {
-                let half = self.font_height / 2.0;
-                visual.set_size(Vector2::new(self.char_width, half));
-                visual.set_position(Vector2::new(0.0, half));
-            }
             CursorShape::Block => {
                 visual.set_size(Vector2::new(self.char_width, self.font_height));
                 visual.set_position(Vector2::new(0.0, 0.0));
             }
-            _ => {
-                log::warn!(
-                    "VimCursor: unrecognized CursorShape {:?}, falling back to Block",
-                    self.cursor_shape
-                );
-                visual.set_size(Vector2::new(self.char_width, self.font_height));
-                visual.set_position(Vector2::new(0.0, 0.0));
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn approx_eq(a: f32, b: f32) -> bool {
-        (a - b).abs() < 0.02
-    }
-
-    #[test]
-    fn delete_has_zero_rotation() {
-        let base = Color::from_rgba(0.8, 0.2, 0.3, 1.0);
-        let result = apply_operator_hue_shift(base, &Operator::Delete);
-        assert_eq!(result.r, base.r);
-        assert_eq!(result.g, base.g);
-        assert_eq!(result.b, base.b);
-        assert_eq!(result.a, base.a);
-    }
-
-    #[test]
-    fn alpha_preserved() {
-        let base = Color::from_rgba(1.0, 0.0, 0.0, 0.7);
-        let result = apply_operator_hue_shift(base, &Operator::Yank);
-        assert!(
-            approx_eq(result.a, 0.7),
-            "alpha was {}, expected 0.7",
-            result.a
-        );
-    }
-
-    #[test]
-    fn change_rotates_120_degrees() {
-        // Pure red + 120 degrees = pure green.
-        let base = Color::from_rgba(1.0, 0.0, 0.0, 1.0);
-        let result = apply_operator_hue_shift(base, &Operator::Change);
-        assert!(approx_eq(result.r, 0.0), "r was {}, expected 0.0", result.r);
-        assert!(approx_eq(result.g, 1.0), "g was {}, expected 1.0", result.g);
-        assert!(approx_eq(result.b, 0.0), "b was {}, expected 0.0", result.b);
-    }
-
-    #[test]
-    fn yank_rotates_240_degrees() {
-        // Pure red + 240 degrees = pure blue.
-        let base = Color::from_rgba(1.0, 0.0, 0.0, 1.0);
-        let result = apply_operator_hue_shift(base, &Operator::Yank);
-        assert!(approx_eq(result.r, 0.0), "r was {}, expected 0.0", result.r);
-        assert!(approx_eq(result.g, 0.0), "g was {}, expected 0.0", result.g);
-        assert!(approx_eq(result.b, 1.0), "b was {}, expected 1.0", result.b);
-    }
-
-    #[test]
-    fn gray_unchanged_by_rotation() {
-        let base = Color::from_rgba(0.5, 0.5, 0.5, 1.0);
-        let result = apply_operator_hue_shift(base, &Operator::Change);
-        assert!(approx_eq(result.r, 0.5), "r was {}, expected 0.5", result.r);
-        assert!(approx_eq(result.g, 0.5), "g was {}, expected 0.5", result.g);
-        assert!(approx_eq(result.b, 0.5), "b was {}, expected 0.5", result.b);
-    }
-
-    #[test]
-    fn black_unchanged_by_rotation() {
-        let base = Color::from_rgba(0.0, 0.0, 0.0, 1.0);
-        let result = apply_operator_hue_shift(base, &Operator::Yank);
-        assert!(approx_eq(result.r, 0.0), "r was {}, expected 0.0", result.r);
-        assert!(approx_eq(result.g, 0.0), "g was {}, expected 0.0", result.g);
-        assert!(approx_eq(result.b, 0.0), "b was {}, expected 0.0", result.b);
-    }
-
-    #[test]
-    fn white_unchanged_by_rotation() {
-        let base = Color::from_rgba(1.0, 1.0, 1.0, 1.0);
-        let result = apply_operator_hue_shift(base, &Operator::ToggleCase);
-        assert!(approx_eq(result.r, 1.0), "r was {}, expected 1.0", result.r);
-        assert!(approx_eq(result.g, 1.0), "g was {}, expected 1.0", result.g);
-        assert!(approx_eq(result.b, 1.0), "b was {}, expected 1.0", result.b);
-    }
-
-    #[test]
-    fn indent_rotates_60_degrees() {
-        // Pure red + 60 degrees = yellow (1, 1, 0).
-        let base = Color::from_rgba(1.0, 0.0, 0.0, 1.0);
-        let result = apply_operator_hue_shift(base, &Operator::Indent);
-        assert!(approx_eq(result.r, 1.0), "r was {}, expected 1.0", result.r);
-        assert!(approx_eq(result.g, 1.0), "g was {}, expected 1.0", result.g);
-        assert!(approx_eq(result.b, 0.0), "b was {}, expected 0.0", result.b);
-    }
-
-    #[test]
-    fn unknown_operator_no_rotation() {
-        let base = Color::from_rgba(0.4, 0.6, 0.8, 1.0);
-        let result = apply_operator_hue_shift(base, &Operator::Custom(42));
-        assert_eq!(result.r, base.r);
-        assert_eq!(result.g, base.g);
-        assert_eq!(result.b, base.b);
-        assert_eq!(result.a, base.a);
-    }
-}
-
-#[cfg(test)]
-const HANDLED_CURSOR_SHAPES: &[vim_core::primitives::CursorShape] = &[
-    vim_core::primitives::CursorShape::Block,
-    vim_core::primitives::CursorShape::VerticalBar,
-    vim_core::primitives::CursorShape::HorizontalBar,
-    vim_core::primitives::CursorShape::HalfBlock,
-];
-
-#[cfg(test)]
-mod cursor_shape_coverage_tests {
-    use super::*;
-    use std::collections::HashSet;
-
-    #[test]
-    fn cursor_shape_dispatch_covers_all_variants() {
-        let handled: HashSet<_> = HANDLED_CURSOR_SHAPES.iter().copied().collect();
-        let all: HashSet<_> = CursorShape::ALL.iter().copied().collect();
-        let missing: Vec<_> = all.difference(&handled).collect();
-        assert!(
-            missing.is_empty(),
-            "Unhandled CursorShape variants: {:?}",
-            missing
-        );
-    }
-
-    #[test]
-    fn handled_cursor_shapes_has_no_duplicates() {
-        let mut seen = HashSet::new();
-        for kind in HANDLED_CURSOR_SHAPES {
-            assert!(
-                seen.insert(kind),
-                "Duplicate in HANDLED_CURSOR_SHAPES: {:?}",
-                kind
-            );
-        }
-    }
-}
-
-#[cfg(test)]
-const HANDLED_OPERATORS: &[vim_core::primitives::OperatorKind] = &[
-    vim_core::primitives::OperatorKind::Delete,
-    vim_core::primitives::OperatorKind::Change,
-    vim_core::primitives::OperatorKind::Yank,
-    vim_core::primitives::OperatorKind::Indent,
-    vim_core::primitives::OperatorKind::Outdent,
-    vim_core::primitives::OperatorKind::ToggleCase,
-    vim_core::primitives::OperatorKind::Uppercase,
-    vim_core::primitives::OperatorKind::Lowercase,
-    vim_core::primitives::OperatorKind::Format,
-    vim_core::primitives::OperatorKind::FormatKeepCursor,
-    vim_core::primitives::OperatorKind::CallOperatorFunc,
-    vim_core::primitives::OperatorKind::Filter,
-    vim_core::primitives::OperatorKind::Reindent,
-    vim_core::primitives::OperatorKind::Rot13,
-    vim_core::primitives::OperatorKind::Rot47,
-    vim_core::primitives::OperatorKind::Custom,
-    vim_core::primitives::OperatorKind::Composed,
-];
-
-#[cfg(test)]
-mod operator_coverage_tests {
-    use super::*;
-    use std::collections::HashSet;
-    use vim_core::primitives::OperatorKind;
-
-    #[test]
-    fn operator_dispatch_covers_all_variants() {
-        let handled: HashSet<_> = HANDLED_OPERATORS.iter().copied().collect();
-        let all: HashSet<_> = OperatorKind::ALL.iter().copied().collect();
-        let missing: Vec<_> = all.difference(&handled).collect();
-        assert!(
-            missing.is_empty(),
-            "Unhandled OperatorKind variants: {:?}",
-            missing
-        );
-    }
-
-    #[test]
-    fn handled_operators_has_no_duplicates() {
-        let mut seen = HashSet::new();
-        for kind in HANDLED_OPERATORS {
-            assert!(
-                seen.insert(kind),
-                "Duplicate in HANDLED_OPERATORS: {:?}",
-                kind
-            );
         }
     }
 }

@@ -44,7 +44,7 @@ pub(crate) static PANEL: SurfaceSpec = SurfaceSpec {
 ///
 /// These four are also the reason the `<C-w>` grammar guard has to be a
 /// question rather than a denylist: `panel` is `editor.nav`'s parent, so every
-/// line here is validated against vim-core's own parser, and all four must
+/// line here is validated against the Helix keymap, and all four must
 /// come back clean.
 const DEFAULTS: &str = "\
 panelmap <physical> <void> <norepeat> panel <C-h> godotvim.focus.left

@@ -64,7 +64,7 @@ mod tests {
     use super::*;
     use crate::actions::surface::fixtures::*;
     use crate::actions::surface::FocusChain;
-    use vim_core::primitives::Mode;
+    use crate::types::Mode;
 
     #[test]
     fn the_probe_is_total() {

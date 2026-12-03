@@ -42,49 +42,17 @@ pub(crate) fn register_all(settings: &mut EditorSettings) {
     // ── Editor behavior ─────────────────────────────────────────────────
     // tabstop/shiftwidth/expandtab: not registered — synced from Godot's
     // CodeEdit on each editor attach (see plugin/attach.rs).
-    register_int_range(settings, keys::SCROLLOFF, defaults::SCROLLOFF, 0, 20);
-    register_int_range_from(
-        settings,
-        keys::TEXTWIDTH,
-        defaults::TEXTWIDTH,
-        0,
-        200,
-        legacy_defaults(revision, 1, &[defaults::TEXTWIDTH_UNTIL_1_8_0]),
-    );
-    register_bool(
-        settings,
-        keys::CLIPBOARD_ENABLED,
-        defaults::CLIPBOARD_ENABLED,
-    );
-    register_bool(settings, keys::IGNORECASE, defaults::IGNORECASE);
-    register_bool(settings, keys::SMARTCASE, defaults::SMARTCASE);
-    register_bool(settings, keys::FILETYPE_PLUGIN, defaults::FILETYPE_PLUGIN);
     register_enum(
         settings,
         keys::LINE_NUMBER_MODE,
         defaults::LINE_NUMBER_MODE,
         defaults::LINE_NUMBER_MODE_OPTIONS,
     );
-    register_enum(
-        settings,
-        keys::INCCOMMAND,
-        defaults::INCCOMMAND,
-        defaults::INCCOMMAND_OPTIONS,
-    );
-    register_int_range(
-        settings,
-        keys::HIGHLIGHT_YANK_DURATION,
-        defaults::HIGHLIGHT_YANK_DURATION,
-        0,
-        5000,
-    );
 
     // ── Cursor colors ───────────────────────────────────────────────────
     register_color(settings, keys::CURSOR_NORMAL, defaults::cursor_normal());
     register_color(settings, keys::CURSOR_INSERT, defaults::cursor_insert());
     register_color(settings, keys::CURSOR_VISUAL, defaults::cursor_visual());
-    register_color(settings, keys::CURSOR_REPLACE, defaults::cursor_replace());
-    register_color(settings, keys::CURSOR_OPERATOR, defaults::cursor_operator());
     register_color(settings, keys::CURSOR_COMMAND, defaults::cursor_command());
 
     // ── Cursor behavior ─────────────────────────────────────────────────────
@@ -138,9 +106,9 @@ pub(crate) fn register_all(settings: &mut EditorSettings) {
     );
     register_enum(
         settings,
-        keys::PROJECT_VIMRC,
-        defaults::PROJECT_VIMRC,
-        defaults::PROJECT_VIMRC_OPTIONS,
+        keys::PROJECT_CONFIG,
+        defaults::PROJECT_CONFIG,
+        defaults::PROJECT_CONFIG_OPTIONS,
     );
 
     // ── Status bar colors ─────────────────────────────────────────────────
@@ -158,11 +126,6 @@ pub(crate) fn register_all(settings: &mut EditorSettings) {
         settings,
         keys::STATUS_BAR_VISUAL_BG,
         defaults::status_bar_visual_bg(),
-    );
-    register_color(
-        settings,
-        keys::STATUS_BAR_REPLACE_BG,
-        defaults::status_bar_replace_bg(),
     );
     register_color(
         settings,
@@ -222,18 +185,6 @@ fn stored_revision(settings: &EditorSettings) -> i64 {
         .get(keys::SETTINGS_REVISION)
         .try_to::<i64>()
         .unwrap_or(0)
-}
-
-/// The old defaults that count as untouched for a setting whose default
-/// changed in revision `changed_in`: `old` while the stored revision is
-/// below it, and nothing afterwards, so that a user who sets the old default
-/// again after the move keeps it.
-fn legacy_defaults<T>(revision: i64, changed_in: i64, old: &[T]) -> &[T] {
-    if revision < changed_in {
-        old
-    } else {
-        &[]
-    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -424,7 +375,7 @@ fn add_property_info(
 
 #[cfg(test)]
 mod tests {
-    use super::{is_untouched, legacy_defaults};
+    use super::is_untouched;
 
     #[test]
     fn missing_key_is_untouched() {
@@ -467,24 +418,5 @@ mod tests {
         // example an enum dropdown's INT ordinal against a STRING default.
         assert!(!is_untouched(true, None, Some(&"Hybrid"), &[]));
         assert!(!is_untouched::<i64>(true, None, None, &[80]));
-    }
-
-    #[test]
-    fn legacy_defaults_apply_until_the_revision_that_moved_them() {
-        // No revision stored: every release up to 1.8.0.
-        assert_eq!(legacy_defaults(0, 1, &[80_i64]), &[80]);
-        // Already migrated: an 80 now is the user's choice.
-        assert!(legacy_defaults(1, 1, &[80_i64]).is_empty());
-        assert!(legacy_defaults(2, 1, &[80_i64]).is_empty());
-    }
-
-    /// The whole decision across two cold starts: the first moves an old
-    /// stored 80, the second keeps an 80 the user set after that.
-    #[test]
-    fn a_deliberate_old_default_survives_after_the_migration() {
-        let first = legacy_defaults(0, 1, &[80_i64]);
-        assert!(is_untouched(true, Some(&80_i64), None, first));
-        let later = legacy_defaults(super::SETTINGS_REVISION, 1, &[80_i64]);
-        assert!(!is_untouched(true, Some(&80_i64), None, later));
     }
 }

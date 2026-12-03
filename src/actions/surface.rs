@@ -28,7 +28,6 @@
 
 use bitflags::bitflags;
 use godot::prelude::{Gd, InstanceId};
-use vim_core::VimString;
 
 use super::action::ActionCtx;
 use super::caps::Caps;
@@ -106,8 +105,8 @@ pub(crate) struct ChainNode {
     /// The concrete class name, e.g. `"FileSystemTree"`. Used for ancestor
     /// lookups and diagnostics; **not** for widget identification, which goes
     /// through [`ChainNode::classes`] so subclasses answer correctly.
-    pub(crate) class: VimString,
-    pub(crate) name: VimString,
+    pub(crate) class: String,
+    pub(crate) name: String,
     pub(crate) instance: InstanceId,
     /// Recorded `is_class` answers over the closed vocabulary.
     pub(crate) classes: ClassMask,
@@ -121,8 +120,8 @@ impl ChainNode {
              `foreign` miss a non-attached CodeEdit"
         );
         Self {
-            class: VimString::from(class),
-            name: VimString::from(name),
+            class: String::from(class),
+            name: String::from(name),
             instance,
             classes,
         }
@@ -167,7 +166,7 @@ pub(crate) struct FocusChain {
     /// The vim controller's mode. `None` means "no controller", which maps to
     /// `editor.nav` rather than to the barrier — transcribing the `is_none_or`
     /// polarity at `src/plugin/input.rs`.
-    pub(crate) editor_mode: Option<vim_core::primitives::Mode>,
+    pub(crate) editor_mode: Option<crate::types::Mode>,
     /// `FileSystemDock::is_ancestor_of(focus_owner)`, evaluated once and
     /// unbounded (`src/navigation/filesystem_explorer.rs`). Grants
     /// [`Caps::FILEOPS`] through the `dock.filesystem` surface.
@@ -245,7 +244,7 @@ impl FocusChain {
     pub(crate) fn sample(
         viewport: &Gd<godot::classes::Viewport>,
         attached_editor: Option<InstanceId>,
-        editor_mode: Option<vim_core::primitives::Mode>,
+        editor_mode: Option<crate::types::Mode>,
         prompt: Option<InstanceId>,
     ) -> Self {
         let base = Self {
@@ -341,7 +340,7 @@ pub(crate) struct OverlayFacts {
     /// `plugin/input.rs`, recorded here as data rather than assumed.
     pub(crate) at_attached_editor: bool,
     /// The vim engine's mode. `None` means no controller.
-    pub(crate) mode: Option<vim_core::primitives::Mode>,
+    pub(crate) mode: Option<crate::types::Mode>,
     /// `get_code_completion_selected_index()`. Godot returns -1 when no popup
     /// is up (`controller/completion.rs`); that is the only visibility answer
     /// it offers.
@@ -420,13 +419,10 @@ impl OverlayFacts {
         self.selected_index >= 0
     }
 
-    /// Verbatim the gate `try_handle_completion` asked imperatively in
-    /// `controller/completion.rs`. `Mode::is_insert()` is `Insert` alone and
-    /// `is_replace()` is `Replace | VirtualReplace`, so this is strictly
-    /// narrower than `editor.insert`'s probe, which also claims `CommandLine`
-    /// and `Select`.
+    /// Insert mode, where Godot's completion popup can be open. Narrower
+    /// than `editor.insert`'s probe, which also claims an open prompt.
     pub(crate) fn insert_like(&self) -> bool {
-        matches!(self.mode, Some(m) if m.is_insert() || m.is_replace())
+        self.mode == Some(crate::types::Mode::Insert)
     }
 }
 
@@ -1012,7 +1008,7 @@ mod tests {
         // and which predicate reads it.
         let facts = OverlayFacts {
             at_attached_editor: true,
-            mode: Some(vim_core::primitives::Mode::Insert),
+            mode: Some(crate::types::Mode::Insert),
             selected_index: 0,
             host_key: HostKey::Accept,
         };
@@ -1240,7 +1236,7 @@ mod tests {
             FocusChain {
                 nodes: vec![code_edit(7)],
                 attached_editor: Some(id(7)),
-                editor_mode: Some(vim_core::primitives::Mode::Insert),
+                editor_mode: Some(crate::types::Mode::Insert),
                 ..Default::default()
             },
         ];

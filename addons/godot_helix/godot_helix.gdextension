@@ -1,0 +1,18 @@
+[configuration]
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = "4.5"
+reloadable = false
+
+[libraries]
+linux.debug.x86_64 = "bin/libgodot_helix.so"
+linux.release.x86_64 = "bin/libgodot_helix.so"
+windows.debug.x86_64 = "bin/godot_helix.dll"
+windows.release.x86_64 = "bin/godot_helix.dll"
+macos.debug = "bin/libgodot_helix.dylib"
+macos.release = "bin/libgodot_helix.dylib"
+linux.debug.arm64 = "bin/libgodot_helix.so"
+linux.release.arm64 = "bin/libgodot_helix.so"
+macos.debug.arm64 = "bin/libgodot_helix.dylib"
+macos.release.arm64 = "bin/libgodot_helix.dylib"
+android.editor.arm64 = "bin/libgodot_helix.android.arm64.so"
+android.editor.x86_64 = "bin/libgodot_helix.android.x86_64.so"

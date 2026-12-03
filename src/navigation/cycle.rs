@@ -1,47 +1,19 @@
 //! Cycle-focus navigation among all navigable panels in the editor.
 //!
-//! Maps `WindowNavAction` effects to either spatial cycling (CycleNext/CyclePrev)
-//! or directional movement (delegated to `navigation::window`).
+//! `WindowNavAction::CycleNext`/`CyclePrev` step through the panels.
 //!
 //! Cycling order is determined by on-screen position (top-to-bottom,
-//! left-to-right), which differs from Vim's native `:bnext`/`:bprev` buffer
-//! ordering. This is intentional: Godot's dock layout is spatial, so
+//! left-to-right), which differs from buffer order. This is intentional: Godot's dock layout is spatial, so
 //! position-based cycling feels more natural than insertion-order cycling.
 
 use godot::classes::{Control, Node};
 use godot::prelude::*;
 
-use crate::effects::WindowNavAction;
-use crate::navigation::window::{self, WindowNavDirection};
+use crate::navigation::WindowNavAction;
 
-/// Runs at the controller level where Godot scene tree access is available.
-/// The vim-core effects layer only describes *what* to do; this executes it.
+/// Move focus to the next or previous panel.
 pub(crate) fn handle_window_nav_action(current: &Gd<Control>, action: WindowNavAction) {
-    match action {
-        WindowNavAction::MoveLeft
-        | WindowNavAction::MoveRight
-        | WindowNavAction::MoveUp
-        | WindowNavAction::MoveDown => {
-            let direction = match action {
-                WindowNavAction::MoveLeft => WindowNavDirection::Left,
-                WindowNavAction::MoveRight => WindowNavDirection::Right,
-                WindowNavAction::MoveUp => WindowNavDirection::Up,
-                WindowNavAction::MoveDown => WindowNavDirection::Down,
-                _ => return,
-            };
-            let result = window::handle_window_nav(current, direction);
-            log::debug!("window_nav: {:?} -> {:?}", action, result);
-        }
-        WindowNavAction::CycleNext | WindowNavAction::CyclePrev => {
-            handle_cycle_focus(current, action);
-        }
-        WindowNavAction::CloseTab => {
-            log::debug!(
-                "WindowClose: tab closing is handled via :q/:close host request, \
-                 not via effect dispatch"
-            );
-        }
-    }
+    handle_cycle_focus(current, action);
 }
 
 /// Cycle focus among all navigable panels in spatial (screen-position) order.

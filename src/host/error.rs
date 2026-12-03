@@ -5,13 +5,12 @@
 //! to `String` at the `host_failure()` boundary via `Display`.
 
 use std::fmt;
-use vim_core::VimString;
 
 /// Typed errors for `EditorHost` operations.
 ///
 /// A variant with a Vim counterpart displays as `E{N}: {message}`; the
 /// Godot-only refusals carry no number. `host_failure()` forwards the text to
-/// the engine as a `VimString`.
+/// the engine as a `String`.
 #[derive(Debug, Clone)]
 pub(crate) enum HostError {
     /// E32: No file name — buffer has no associated path.
@@ -22,7 +21,7 @@ pub(crate) enum HostError {
     UnsavedChanges,
 
     /// E166: Can't open linked file for writing — symlink write blocked without `!`.
-    SymlinkWrite { path: VimString },
+    SymlinkWrite { path: String },
 
     /// E382: Cannot write. The attached CodeEdit (Shader Editor, addon) is
     /// not the script editor's current script, so saving would put its text
@@ -31,14 +30,14 @@ pub(crate) enum HostError {
 
     /// E484: Can't open file — file not found, access denied, too large, etc.
     CantOpenFile {
-        path: VimString,
-        detail: Option<VimString>,
+        path: String,
+        detail: Option<String>,
     },
 
     /// E514: Write failed — ResourceSaver or `std::fs::write` error.
     WriteFailed {
-        path: VimString,
-        detail: Option<VimString>,
+        path: String,
+        detail: Option<String>,
     },
 
     /// No File menu of Godot's would close the attached editor's tab.
@@ -55,30 +54,30 @@ pub(crate) enum HostError {
 impl fmt::Display for HostError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            HostError::NoFileName => write!(f, "E32: No file name"),
+            HostError::NoFileName => write!(f, "No file name"),
 
             HostError::UnsavedChanges => {
-                write!(f, "E37: No write since last change (add ! to override)")
+                write!(f, "No write since last change (add ! to override)")
             }
 
             HostError::SymlinkWrite { path } => {
-                write!(f, "E166: Can't open linked file for writing: \"{}\"", path)
+                write!(f, "Can't open linked file for writing: \"{}\"", path)
             }
 
             HostError::NotCurrentScript => write!(
                 f,
-                "E382: Cannot write, this editor is not the script editor's current script; \
+                "Cannot write, this editor is not the script editor's current script; \
                  use its own Save"
             ),
 
             HostError::CantOpenFile { path, detail } => match detail {
-                Some(d) => write!(f, "E484: Can't open file \"{}\": {}", path, d),
-                None => write!(f, "E484: Can't open file \"{}\"", path),
+                Some(d) => write!(f, "Can't open file \"{}\": {}", path, d),
+                None => write!(f, "Can't open file \"{}\"", path),
             },
 
             HostError::WriteFailed { path, detail } => match detail {
-                Some(d) => write!(f, "E514: Failed to write \"{}\": {}", path, d),
-                None => write!(f, "E514: Failed to write \"{}\"", path),
+                Some(d) => write!(f, "Failed to write \"{}\": {}", path, d),
+                None => write!(f, "Failed to write \"{}\"", path),
             },
 
             HostError::NotClosed => write!(

@@ -1,7 +1,7 @@
-# GodotVim Logging Guidelines
+# GodotHelix Logging Guidelines
 
-Conventions for **writing** log statements in this codebase. Roughly 94% of
-the ~350 call sites in `src/` follow them, and that consistency is what makes
+Conventions for **writing** log statements in this codebase. The ~200 call
+sites in `src/` follow them, and that consistency is what makes
 the `grep` patterns in [docs/DEBUGGING.md](docs/DEBUGGING.md) work at all —
 this is a live contract, not an aspiration.
 
@@ -46,9 +46,8 @@ A "session" means one Godot editor process lifetime.
 The code reached a state that should be impossible. The reader should treat
 every `error!` as a potential bug report.
 
-Qualifies: routing violations (effect in wrong dispatch pass), resource
-corruption (undo depth overflow, caret creation failure), pipeline overflow
-(drain loop, host request recursion), init failures, file I/O data loss.
+Qualifies: resource corruption (caret creation failure), init failures,
+file I/O data loss, a panic caught at a signal boundary.
 
 Does NOT qualify: expected user errors (wrong command, file not found —
 those surface via the status bar), recoverable fallbacks (use `warn`),
@@ -59,10 +58,10 @@ missing features (use `info` once per session).
 The code recovered gracefully but something is wrong. Warnings should be
 infrequent during normal operation.
 
-Qualifies: setting type mismatch with fallback, orphaned undo groups,
-security sandbox actions, missing infrastructure, unhandled engine variants
-(version mismatch), non-zero shell exit codes, frame budget exceeded, UI
-degradation (font/color lookup failures).
+Qualifies: setting type mismatch with fallback, a rejected panel binding,
+a project override of a user-only setting, missing infrastructure (no root
+window, no debugger node), non-zero shell exit codes, UI degradation
+(font/color lookup failures).
 
 Does NOT qualify: per-frame/per-keystroke fallbacks (use `trace`),
 successful operations (use `info` or `debug`).
@@ -72,8 +71,8 @@ successful operations (use `info` or `debug`).
 At most once per session or once per user action. A user with `Info` should
 see a clean chronological narrative without repetition.
 
-Qualifies: plugin init/shutdown, config sourced, file saved/reloaded,
-security policy applied, feature not supported (once per session).
+Qualifies: plugin init/shutdown, config loaded (with its problem count),
+file saved/reloaded, feature not supported (once per session).
 
 Does NOT qualify: per-keystroke events (use `debug`/`trace`), internal
 detail (use `debug`).
@@ -83,11 +82,9 @@ detail (use `debug`).
 One message per discrete user action. A developer troubleshooting "why
 didn't `:w` work?" finds the answer at `debug` without drowning in noise.
 
-Qualifies: the per-keystroke summary line (target `"key"`), editor
-attach/detach, host request dispatch, indent/commentstring sync, undo/redo,
-mode transitions, window navigation, completion overlay dispatch
-(`dispatch_overlay`), passthrough
-keys, floating window detection, custom ex-commands.
+Qualifies: editor attach/detach, host request dispatch (`host::execute`),
+indent sync, panel actions run, window navigation, floating window
+detection, Godot commands (`custom_ex_command`), file operations.
 
 Does NOT qualify: per-character insert/delete (use `trace`), cursor position
 updates (use `trace`), effect-by-effect dispatch (use `trace`).
@@ -97,9 +94,9 @@ updates (use `trace`), effect-by-effect dispatch (use `trace`).
 High-frequency events useful only when narrowing down a specific keystroke
 or frame.
 
-Qualifies: every keystroke entering the pipeline, every effect dispatched,
-cursor/scroll updates, input parsing, auto-brace decisions, search highlight
-updates, clipboard lengths, context build details.
+Qualifies: every keystroke entering the script editor (`gui_input`), panel
+binding resolution, completion popup dispatch, cursor/scroll updates, input
+parsing, clipboard lengths.
 
 Does NOT qualify: loop body iterations (too granular even for trace — log
 the summary instead).
@@ -138,7 +135,7 @@ log::debug!("Editing file at path {} with force mode on", path);
 
 ### Tense and brevity
 
-- **Past tense** for completed actions: "Attached to editor", "Config sourced".
+- **Past tense** for completed actions: "Attached to editor", "Config loaded".
 - **Present participle** only for in-progress with a later confirmation log.
 - Keep messages under 120 characters (excluding format arguments).
 - Do NOT log both entry and exit for simple operations — one log at
@@ -157,7 +154,7 @@ already includes the last two `::` segments.
 ### NEVER log at debug or higher in per-frame code paths
 
 `_process()`, `_physics_process()`, `on_editor_draw`, scrollbar handlers,
-cursor position recalculation, search highlight recomputation — all must use
+cursor position recalculation, line-number redraws — all must use
 `trace` or not log at all.
 
 ### NEVER log sensitive data
@@ -165,7 +162,7 @@ cursor position recalculation, search highlight recomputation — all must use
 - **File contents**: log length, never content.
 - **Clipboard contents**: log length only. Never preview.
 - **User text**: never at `info` or higher. `trace` may include single
-  characters for auto-brace debugging.
+  keys.
 - **Passwords, tokens, environment variables**: never, at any level.
 
 ### NEVER log redundant information

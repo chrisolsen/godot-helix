@@ -1,26 +1,17 @@
-//! Bridge between Godot's CodeEdit and the vim-core engine.
+//! Godot-side plumbing for the controller.
 //!
-//! Translates between two coordinate systems: Godot uses (line, column) pairs
-//! measured in Unicode scalar values, while vim-core uses UTF-8 byte offsets.
-//! The `codec` submodule owns the `LineIndex` that makes this conversion O(log n).
-//!
-//! Submodule responsibilities:
-//! - `codec` — UTF-8 byte offset <-> (line, char-column) conversion, `LineIndex`
-//! - `context` — fold/indent provider adapters for vim-core traits
-//! - `document` — `GodotDocument`: vim-core `Document` trait over `&str`
-//! - `input` — Godot `InputEventKey` -> vim-core `KeyEvent` translation
-//! - `port` / `port_impl` — `TextEditorPort` trait and CodeEdit implementation
-//! - `code_edit_ext` — fold-aware cursor movement extension trait
+//! - `input`: Godot `InputEventKey` to [`crate::keys::KeyEvent`].
+//! - `port` / `port_impl`: the `TextEditorPort` trait over `CodeEdit`, which
+//!   `helix_controller::mirror` drives.
+//! - `codec`: integer and column conversions.
+//! - `code_edit_ext`: fold-aware `CodeEdit` helpers.
+//! - `clipboard`: the system clipboard.
+//! - `godot_calls`: small wrappers over Godot calls.
 
 pub(crate) mod clipboard;
 pub(crate) mod code_edit_ext;
 pub(crate) mod codec;
-pub(crate) mod context;
-pub(crate) mod document;
 pub(crate) mod godot_calls;
-pub(crate) mod godot_host;
 pub(crate) mod input;
 pub(crate) mod port;
 pub(crate) mod port_impl;
-
-pub(crate) use port_impl::{AutoBraceSnapshot, SyntaxRegion};

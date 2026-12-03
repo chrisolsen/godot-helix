@@ -6,10 +6,10 @@
 //! Godot leaves the app's text listener attached when a keyboard connects
 //! after the on-screen one opened (`GodotEditText.java`, `hideKeyboard`).
 
+use crate::types::Mode;
 use godot::classes::display_server::Feature;
 use godot::classes::{CodeEdit, DisplayServer};
 use godot::prelude::*;
-use vim_core::primitives::Mode;
 
 #[derive(Debug, Default)]
 pub(super) struct SoftKeyboard {
@@ -22,7 +22,7 @@ pub(super) struct SoftKeyboard {
 /// Whether `mode` may have the on-screen keyboard. `hardware_keyboard` is
 /// asked only in the modes that type text.
 fn wanted(mode: Mode, hardware_keyboard: impl FnOnce() -> bool) -> bool {
-    (mode.is_insert() || mode.is_replace()) && !hardware_keyboard()
+    mode.is_text_entry() && !hardware_keyboard()
 }
 
 impl SoftKeyboard {
@@ -72,30 +72,27 @@ impl SoftKeyboard {
 
 #[cfg(test)]
 mod tests {
-    use vim_core::primitives::{Mode, Operator, VisualType};
+    use crate::types::Mode;
 
     use super::{wanted, SoftKeyboard};
 
     #[test]
     fn only_the_modes_that_type_text_take_the_on_screen_keyboard() {
-        for mode in [Mode::Insert, Mode::Replace, Mode::VirtualReplace] {
+        for mode in [Mode::Insert, Mode::Prompt] {
             assert!(wanted(mode, || false), "{mode:?}");
         }
-        for mode in [
-            Mode::Normal,
-            Mode::Visual(VisualType::Char),
-            Mode::Select(VisualType::Line),
-            Mode::OperatorPending(Operator::Delete),
-            Mode::CommandLine,
-        ] {
-            assert!(!wanted(mode, || panic!("asked outside Insert")), "{mode:?}");
+        for mode in [Mode::Normal, Mode::Select] {
+            assert!(
+                !wanted(mode, || panic!("asked outside text entry")),
+                "{mode:?}"
+            );
         }
     }
 
     #[test]
     fn a_hardware_keyboard_turns_it_off_in_insert_too() {
         assert!(!wanted(Mode::Insert, || true));
-        assert!(!wanted(Mode::Replace, || true));
+        assert!(!wanted(Mode::Prompt, || true));
     }
 
     #[test]

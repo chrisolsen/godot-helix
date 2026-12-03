@@ -18,7 +18,7 @@
 //!   delete a builtin when a third party unregisters. Teardown is therefore a
 //!   full rebuild, and ownership is recorded in the arena where a rebuild can
 //!   read it.
-//! - `Key::Action(7).to_vim_notation()` renders as literally `<Action>(7)`, so
+//! - `Key::Action(7).to_notation()` renders as literally `<Action>(7)`, so
 //!   `MappingTrie::entries()` can never be the listing source of truth for
 //!   `:panelmap`.
 //!
@@ -32,15 +32,14 @@
 //!
 //! See `DESIGN-rebindable-nav.md` (design notes, kept outside this repo) §4.7, §5.6 and §6.3.
 
-use vim_core::keymap::{
-    Key, KeyEvent, MappingEntry, MappingKind, MappingOwner, MappingTrie, Modifiers, TrieLookup,
-};
-use vim_core::VimString;
+use crate::keys::{Key, KeyEvent, MappingEntry, MappingOwner, MappingTrie, Modifiers, TrieLookup};
 
 use super::action::{ActionRegistry, Params, RuleTarget};
 use super::keys::{starts_vim_grammar_sequence, CMD_MODS};
 use super::surface::{Forest, Seal, SurfaceId};
-use crate::config::panelmap::{parse_panel_line, PanelLine, PanelMap, PanelParseError, TargetSpec};
+use crate::actions::panelmap::{
+    parse_panel_line, PanelLine, PanelMap, PanelParseError, TargetSpec,
+};
 
 /// When a matched rule consumes the keystroke.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,7 +60,7 @@ pub(crate) enum Consumption {
     ///
     /// NOT spellable in the `panelmap` grammar, and that is a safety property
     /// rather than a convenience. `config::policy::panel_line_is_safe`
-    /// admits any non-`Shortcut` `Map` from a committed project vimrc at
+    /// admits any non-`Shortcut` `Map` from a committed project config at
     /// every trust tier, so a spellable handoff flag could be attached to a
     /// verb with empty `requires` and suppress the vim engine on Escape.
     /// Carried by the verb through
@@ -113,7 +112,7 @@ pub(crate) struct Rule {
     pub(crate) nowait: bool,
     /// Which provider (or the user) installed this rule.
     pub(crate) owner: MappingOwner,
-    pub(crate) desc: VimString,
+    pub(crate) desc: String,
 }
 
 /// Why a rule cannot be registered.
@@ -124,24 +123,24 @@ pub(crate) struct Rule {
 pub(crate) enum RuleReject {
     /// The line did not parse at all.
     Parse(PanelParseError),
-    UnknownSurface(VimString),
+    UnknownSurface(String),
     /// A typo in a target must never become a silent dead key.
-    UnknownAction(VimString),
+    UnknownAction(String),
     /// `foreign` and `editor.insert` take no rules: dispatch returns `Ignore`
     /// before any lookup there, so a rule would be unreachable by
-    /// construction — and accepting one would let a project vimrc claim keys
+    /// construction — and accepting one would let a project config claim keys
     /// inside a Project Settings `LineEdit` or in Insert mode.
     BarrierSurface(SurfaceId),
     /// The surface is an `editor.*` surface or an ancestor of one.
     MultiKeyOnEditorPath(SurfaceId),
-    /// The first key starts a vim-core grammar sequence.
+    /// The first key starts a Helix key sequence (`g`, `space`, `C-w`, `f`...).
     VimGrammarPrefix(KeyEvent),
     /// The target parses and registers, but nothing on this surface's
     /// transport can dispatch it — so the key would be permanently dead while
     /// `:panelmap` reported it as eligible.
     UndispatchedTarget {
         surface: SurfaceId,
-        target: VimString,
+        target: String,
     },
 }
 
@@ -165,7 +164,7 @@ impl std::fmt::Display for RuleReject {
                 f,
                 "'{}' begins a Vim command sequence; binding it here would \
                  destroy the key that follows it",
-                k.to_vim_notation()
+                k.to_notation()
             ),
             Self::UndispatchedTarget { surface, target } => write!(
                 f,
@@ -187,7 +186,7 @@ pub(crate) enum Provenance {
     /// default that silently does not load is a keyset regression with a green
     /// test suite.
     Builtin,
-    /// The resolved vimrc, or a `:panelmap` typed at the command line. Failure
+    /// The resolved config, or a `:panelmap` typed at the command line. Failure
     /// is warn-and-skip per line, accumulating for `:checkhealth`.
     User,
 }
@@ -197,8 +196,8 @@ pub(crate) enum Provenance {
 pub(crate) struct PanelDiagnostic {
     /// 1-based, when the rule came from a file.
     pub(crate) line: Option<u32>,
-    /// The provider tag, or the vimrc path.
-    pub(crate) source: VimString,
+    /// The provider tag, or the config path.
+    pub(crate) source: String,
     pub(crate) reject: RuleReject,
 }
 
@@ -298,7 +297,7 @@ impl BindingIndex {
         if let RuleTarget::Shortcut(path) = &rule.target {
             return Err(RuleReject::UndispatchedTarget {
                 surface: rule.surface,
-                target: format!("<Shortcut>({path})").into(),
+                target: format!("<Shortcut>({path})"),
             });
         }
         if self.editor_reachable(rule.surface) {
@@ -386,9 +385,9 @@ impl BindingIndex {
         // resolver needs is reached through `rule_at`.
         let rhs = vec![KeyEvent::action(slot.0)];
         let entry = if rule.nowait {
-            MappingEntry::new_nowait(rhs, MappingKind::NonRecursive)
+            MappingEntry::new_nowait(rhs)
         } else {
-            MappingEntry::new(rhs, MappingKind::NonRecursive)
+            MappingEntry::new(rhs)
         }
         .with_owner(rule.owner.clone())
         .with_description(Some(rule.desc.clone()));
@@ -627,16 +626,16 @@ fn rule_from(
             };
             let desc = registry
                 .get(id)
-                .map_or_else(|| name.clone(), |spec| VimString::from(spec.desc));
+                .map_or_else(|| name.clone(), |spec| String::from(spec.desc));
             (RuleTarget::Action(id), desc)
         }
         TargetSpec::Native => (
             RuleTarget::Native,
-            VimString::from("give the key back to Godot"),
+            String::from("give the key back to Godot"),
         ),
         TargetSpec::Shortcut(path) => (
             RuleTarget::Shortcut(path.clone()),
-            VimString::from(format!("editor shortcut {path}")),
+            format!("editor shortcut {path}"),
         ),
     };
     let consume = if map.flags.void {
@@ -673,7 +672,7 @@ fn rule_from(
 /// Apply a block of `panelmap` text to `index`.
 ///
 /// The single code path for both layers: provider defaults and the user's
-/// vimrc are the *same sentences* read by the *same* parser, which is what
+/// config are the *same sentences* read by the *same* parser, which is what
 /// stops the shipped keyset from drifting into a dialect the documented
 /// grammar does not describe.
 ///
@@ -760,9 +759,9 @@ pub(crate) fn apply_lines<'t>(
 
 /// Build the builtin layer: every provider's defaults, in `PROVIDERS` order.
 ///
-/// Layer 0 of the two-layer precedence of §6.1. The user's vimrc is applied
+/// Layer 0 of the two-layer precedence of §6.1. The user's config is applied
 /// on top by the caller, last-writer-wins, and is deliberately *not* this
-/// function's business — builtin defaults must load whether or not a vimrc
+/// function's business — builtin defaults must load whether or not a config
 /// exists, or a security setting would destroy the zero-config keyset.
 pub(crate) fn builtin_index(registry: &ActionRegistry) -> BindingIndex {
     let mut index = BindingIndex::new(super::providers::forest());
@@ -813,7 +812,7 @@ mod tests {
         KeyEvent::new(Key::Char(c), Modifiers::CTRL)
     }
 
-    /// Register `line` as if it came from a user vimrc, returning the reject.
+    /// Register `line` as if it came from a user config, returning the reject.
     fn user_reject(index: &mut BindingIndex, line: &str) -> Option<RuleReject> {
         let mut diagnostics = Vec::new();
         apply_text(
@@ -940,7 +939,7 @@ mod tests {
             &[],
         ),
         // Vim's real popup keys (insert.txt:1399-1410), POPUP-gated, so with
-        // none up they reach vim-core's CopyCharAbove / CopyCharBelow
+        // none up they reach the editor
         // untouched.
         (
             "editor.completion",
@@ -1227,7 +1226,7 @@ mod tests {
         // mode is a `debug_assert!` in `apply_text` under
         // `Provenance::Builtin` whose message reads as unrelated. Neither key
         // starts a vim grammar sequence, so V8 admits both on
-        // `editor.completion`, and with no popup they still reach vim-core's
+        // `editor.completion`, and with no popup they still reach the editor's
         // CopyCharAbove / CopyCharBelow.
         for c in ['y', 'e'] {
             assert!(
@@ -1363,14 +1362,14 @@ mod tests {
             &registry(),
             "\" a comment\npanelmap dock j godotvim.item.next\npanelmap dock k godotvim.nope",
             &MappingOwner::User,
-            "user://.godot-vimrc",
+            "user://godot-helix.toml",
             Provenance::User,
             &mut diagnostics,
         );
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].line, Some(3));
         let text = diagnostics[0].to_string();
-        assert!(text.contains("user://.godot-vimrc:3"), "{text}");
+        assert!(text.contains("user://godot-helix.toml:3"), "{text}");
         assert!(text.contains("godotvim.nope"), "{text}");
         // ...and the good line on either side of it still loaded.
         assert!(resolve(&index, "dock", &[ch('j')]).is_some());
@@ -1398,7 +1397,7 @@ mod tests {
     fn barrier_surfaces_take_no_rules() {
         // Dispatch returns `Ignore` before any lookup on these, so a rule is
         // unreachable by construction — and accepting one would let a project
-        // vimrc claim keys inside a Project Settings LineEdit or in Insert
+        // config claim keys inside a Project Settings LineEdit or in Insert
         // mode, where Ctrl+H is backspace.
         let mut index = empty_index();
         for line in [
@@ -1504,8 +1503,8 @@ mod tests {
 
     #[test]
     fn a_vim_grammar_prefix_is_refused_on_an_editor_reachable_surface() {
-        // The real `<C-w>` hole, closed at registration by vim-core's own
-        // parser rather than by a denylist that rots. Consuming `<C-w>` at
+        // The real `<C-w>` hole, closed at registration by asking the Helix
+        // keymap rather than a denylist that rots. Consuming `<C-w>` at
         // `_input()` would turn `<C-w>s` into a bare `s` — a destructive edit.
         let mut index = empty_index();
         assert_eq!(
@@ -1513,8 +1512,8 @@ mod tests {
             Some(RuleReject::VimGrammarPrefix(ctrl('w')))
         );
         assert_eq!(
-            user_reject(&mut index, "panelmap panel <C-\\> godotvim.focus.left"),
-            Some(RuleReject::VimGrammarPrefix(ctrl('\\')))
+            user_reject(&mut index, "panelmap panel <Space> godotvim.focus.left"),
+            Some(RuleReject::VimGrammarPrefix(KeyEvent::char(' ')))
         );
         // ...and the diagnostic says which key and why.
         let text = RuleReject::VimGrammarPrefix(ctrl('w')).to_string();
@@ -1795,7 +1794,7 @@ mod tests {
         let path = forest
             .overlay(&crate::actions::surface::OverlayFacts {
                 at_attached_editor: true,
-                mode: Some(vim_core::primitives::Mode::Insert),
+                mode: Some(crate::types::Mode::Insert),
                 selected_index: 0,
                 host_key: crate::actions::surface::HostKey::None,
             })
@@ -1808,7 +1807,7 @@ mod tests {
             path: &path,
             index: &index,
             registry: &reg,
-            vim_claims: &claims,
+            editor_claims: &claims,
         });
         assert_eq!(
             resolution,

@@ -15,7 +15,7 @@
 
 use std::cell::Cell;
 
-use godot::classes::{CodeEdit, EditorSettings, Tree, TreeItem};
+use godot::classes::{EditorSettings, Tree, TreeItem};
 use godot::prelude::*;
 
 // ── Section 1: Constants ────────────────────────────────────────────────
@@ -38,10 +38,6 @@ pub(crate) const CLASS_EDITOR_HELP: &str = "EditorHelp";
 /// Godot's internal `SceneTreeDock` (the dock that hosts the scene tree).
 pub(crate) const CLASS_SCENE_TREE_DOCK: &str = "SceneTreeDock";
 
-/// `CodeEdit::SearchFlags::SEARCH_WHOLE_WORDS` — hardcoded because the typed
-/// constant is not exposed in all gdext versions.
-pub(crate) const SEARCH_WHOLE_WORDS: u32 = 2;
-
 /// Shortcut path for the "close file" action in the script editor.
 /// Registered by Godot via `ED_SHORTCUT("script_editor/close_file", ...)`.
 pub(crate) const SHORTCUT_CLOSE_FILE: &str = "script_editor/close_file";
@@ -59,37 +55,6 @@ pub(crate) const SHORTCUT_FS_DELETE: &str = "filesystem_dock/delete";
 pub(crate) const SHORTCUT_FS_RENAME: &str = "filesystem_dock/rename";
 
 // ── Section 2: Typed wrapper functions ──────────────────────────────────
-
-/// Set the search text on a `CodeEdit` for built-in search highlighting.
-///
-/// Wraps `CodeEdit::set_search_text` — an internal method on Godot's
-/// `CodeEdit` that is not exposed in gdext's typed API.
-///
-/// # COMPAT: `editor.call("set_search_text", &[pattern.to_variant()])`
-pub(crate) fn set_search_text(editor: &mut Gd<CodeEdit>, pattern: &str) {
-    editor.call("set_search_text", &[pattern.to_variant()]);
-}
-
-/// Set the search flags on a `CodeEdit` (e.g. `SEARCH_WHOLE_WORDS`).
-///
-/// Wraps `CodeEdit::set_search_flags` — an internal method on Godot's
-/// `CodeEdit` that is not exposed in gdext's typed API.
-///
-/// # COMPAT: `editor.call("set_search_flags", &[flags.to_variant()])`
-pub(crate) fn set_search_flags(editor: &mut Gd<CodeEdit>, flags: u32) {
-    editor.call("set_search_flags", &[flags.to_variant()]);
-}
-
-/// Dismiss the code completion hint tooltip on a `CodeEdit`.
-///
-/// Sends an empty string to `CodeEdit::set_code_hint`, which is Godot's
-/// internal method for showing inline documentation hints. Not exposed in
-/// gdext's typed API.
-///
-/// # COMPAT: `editor.call("set_code_hint", &["".to_variant()])`
-pub(crate) fn dismiss_code_hint(editor: &mut Gd<CodeEdit>) {
-    editor.call("set_code_hint", &["".to_variant()]);
-}
 
 // ── Section 3: the Godot 4.6 shortcut-API gate ──────────────────────────
 
@@ -125,7 +90,7 @@ fn memoized(cell: &Cell<Option<bool>>, probe: impl FnOnce() -> bool) -> bool {
 
 /// Whether `EditorSettings` exposes `get_shortcut` / `get_shortcut_list`.
 ///
-/// `addons/godot_vim/godot_vim.gdextension` declares
+/// `addons/godot_helix/godot_helix.gdextension` declares
 /// `compatibility_minimum = "4.5"`, but both methods were bound to ClassDB
 /// only by commit `8806036528` ("Add ability to add new EditorSettings
 /// shortcuts"), whose earliest containing tag is `4.6-stable`
@@ -153,7 +118,7 @@ pub(crate) fn has_shortcut_api(settings: &Gd<EditorSettings>) -> bool {
         let available = memoized(cached, || settings.has_method(GET_SHORTCUT));
         if first_ask && !available {
             godot_warn!(
-                "GodotVim: EditorSettings.get_shortcut is unavailable on this Godot build \
+                "GodotHelix: EditorSettings.get_shortcut is unavailable on this Godot build \
                  (it requires 4.6+). Shortcut delegation is disabled: FileSystem d/r fall \
                  back to Godot's own Delete/F2 accelerators, the documentation tooltip \
                  declines, and :actionlist omits editor shortcuts."
@@ -204,25 +169,6 @@ pub(crate) fn get_shortcut_quiet(
         return None;
     }
     get_shortcut(settings, path)
-}
-
-/// Every registered editor shortcut path, as Godot returns it.
-///
-/// Wraps `EditorSettings::get_shortcut_list`, which is bound to ClassDB by
-/// the same commit as [`get_shortcut`] and therefore carries the same 4.6
-/// floor. Returns the raw `Variant` because the two callers want different
-/// container types out of it; `None` means "no shortcut section at all",
-/// which both render as an empty list.
-///
-/// # COMPAT: `settings.try_call("get_shortcut_list", &[])`
-pub(crate) fn get_shortcut_list(settings: &mut Gd<EditorSettings>) -> Option<Variant> {
-    if !has_shortcut_api(settings) {
-        return None;
-    }
-    settings
-        .try_call("get_shortcut_list", &[])
-        .map_err(|err| log::warn!("get_shortcut_list failed: {err}"))
-        .ok()
 }
 
 /// Scroll a `Tree` widget to make the given item visible.

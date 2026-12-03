@@ -16,7 +16,6 @@ pub(super) const SIG_SETTINGS_CHANGED: &str = "settings_changed";
 pub(super) const SIG_EDITOR_SCRIPT_CHANGED: &str = "editor_script_changed";
 pub(super) const SIG_GUI_FOCUS_CHANGED: &str = "gui_focus_changed";
 pub(super) const SIG_TIMEOUT: &str = "timeout";
-pub(super) const SIG_CONFIG_SAVED: &str = "config_saved";
 pub(super) const SIG_WINDOW_VISIBILITY_CHANGED: &str = "window_visibility_changed";
 pub(super) const SIG_CHILD_ENTERED_TREE: &str = "child_entered_tree";
 pub(super) const SIG_TREE_EXITED: &str = "tree_exited";
@@ -138,11 +137,6 @@ mod deferred_delivery_contract {
         ("android.rs", include_str!("android.rs"), 0),
         ("attach.rs", include_str!("attach.rs"), 6),
         ("caret_reconcile.rs", include_str!("caret_reconcile.rs"), 0),
-        (
-            "completion_delay.rs",
-            include_str!("completion_delay.rs"),
-            0,
-        ),
         ("discovery.rs", include_str!("discovery.rs"), 0),
         ("floating.rs", include_str!("floating.rs"), 1),
         ("input.rs", include_str!("input.rs"), 0),
@@ -156,7 +150,6 @@ mod deferred_delivery_contract {
         ),
         // The definition of the helper itself.
         ("signals.rs", include_str!("signals.rs"), 1),
-        ("source_cmd.rs", include_str!("source_cmd.rs"), 0),
     ];
 
     /// Production source only, cut at the first column-0 `#[cfg(test)]`.

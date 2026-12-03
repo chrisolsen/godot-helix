@@ -1,1 +1,0 @@
-nnoremap X iNAMED<Esc>

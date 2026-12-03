@@ -6,7 +6,7 @@
 //! - **Intra-dock** (plain `hjkl`): Vim-style item navigation within Tree,
 //!   ItemList, and RichTextLabel dock controls.
 //!
-//! Entirely shell-side — vim-core has no knowledge of Godot's dock layout.
+//! Entirely shell-side: the editing engine knows nothing of Godot's dock layout.
 //!
 //! These are **executors**, not a dispatcher. Which key runs which one, on
 //! which surface, and whether the event is consumed all live in
@@ -29,3 +29,10 @@ pub(crate) use cycle::handle_window_nav_action;
 pub(crate) use dock_search::{enter_submits, find_sibling_nav_control};
 pub(crate) use filesystem_explorer::{is_in_filesystem_dock, FileSystemExplorer};
 pub(crate) use window::handle_window_nav;
+
+/// A step through the editor's panels, in focus order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WindowNavAction {
+    CycleNext,
+    CyclePrev,
+}

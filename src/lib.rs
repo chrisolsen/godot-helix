@@ -1,76 +1,41 @@
-//! GodotVim — Vim emulation for Godot's CodeEdit via GDExtension.
+//! GodotHelix: Helix-style modal editing for Godot's script editor, as a
+//! GDExtension.
 //!
-//! This crate is a GDExtension plugin that wires **vim-core** (a standalone
-//! Vim engine in Rust) into Godot's script editor. The major subsystems:
+//! - [`helix`]: the editing engine. Modes, selections, the keymap and every
+//!   command, with no Godot types.
+//! - [`helix_controller`]: drives the engine from a `CodeEdit`, mirrors its
+//!   edits and selections back, and turns its requests into Godot actions.
+//! - [`user_config`]: the `config.toml` with key remaps and panel bindings.
+//! - [`plugin`]: the [`GodotVimCore`] node: attaching to script tabs, signal
+//!   wiring and input routing.
+//! - [`bridge`]: Godot input parsing and the `CodeEdit` port.
+//! - [`host`]: what `:` commands and pickers do in Godot (save, run, buffers).
+//! - [`actions`] and [`navigation`]: keys for Godot's docks and panels,
+//!   outside the script editor.
+//! - [`ui`]: the status bar, the block cursor and the line numbers.
+//! - [`settings`]: Editor Settings.
 //!
-//! - [`bridge`] — CodeEdit <-> vim-core document/input translation.
-//! - [`effects`] — Applies engine effects (edits, cursor, scroll) to CodeEdit.
-//! - [`host`] — Fulfills engine host requests (file I/O, clipboard, custom commands).
-//! - [`controller`] — Per-editor lifecycle: owns the engine instance, pumps the
-//!   input -> engine -> effects -> host loop each frame. Contains sub-modules
-//!   for completion interception, key passthrough, performance tracking, and
-//!   vimdebug state.
-//! - [`config`] — `.godot-vimrc` parsing, preset management, and mapping dialog.
-//! - [`ui`] — Status bar, cursor overlay (GLSL shader), and line number gutter.
-//! - [`settings`] — EditorSettings registration and typed accessors.
-//! - [`ftplugin`]: filetype detection and the per-language `:setlocal` lines.
-//! - [`navigation`] — Cross-panel `Ctrl+hjkl` focus movement and dock keyboard nav.
-//! - [`plugin`] — [`GodotVimCore`] node that manages controller lifecycle and input routing.
-//!
-//! # Keystroke Data Flow
+//! # Keystroke data flow
 //!
 //! ```text
 //! Godot InputEvent
-//!   │
-//!   ▼
-//! plugin::input  ──parse──▶  bridge::input::parse_godot_key
-//!   │                              │
-//!   ▼                              ▼
-//! controller::process_single_key   KeyEvent
-//!   │
-//!   ├─1─▶ bridge::godot_host::refresh_from_editor  (sync text/cursor/viewport)
-//!   │
-//!   ├─2─▶ VimSession<GodotHost>::process_key(KeyEvent)
-//!   │         │
-//!   │         ▼
-//!   │     GodotHost::apply_effects  →  effects::dispatch (two-pass)
-//!   │
-//!   ├─3─▶ effects::dispatch  (two-pass: text mutations, then cursor/scroll/mode)
-//!   │         │
-//!   │         ▼
-//!   │     bridge::port::TextEditorPort  →  Gd<CodeEdit> mutations
-//!   │
-//!   ├─4─▶ host::dispatch  (file I/O, clipboard, shell, custom commands)
-//!   │
-//!   └─5─▶ ui::coordinator::update(ui_snapshot())  →  status bar, cursor overlay
+//!   -> plugin::input -> bridge::input::parse_godot_key -> keys::KeyEvent
+//!   -> helix_controller::process_cycle
+//!        sync the engine from the CodeEdit (Godot's typing, clicks)
+//!        helix::Engine::process_key -> effects
+//!        helix_controller::mirror -> CodeEdit edits and carets
+//!        host -> saves, pickers, LSP
+//!   -> ui::coordinator::update(ui_snapshot)
 //! ```
-//!
-//! # Reading Guide
-//!
-//! To understand the codebase, follow the keystroke pipeline:
-//! 1. [`bridge`] — how Godot types become engine types (start with `input.rs`, then `codec.rs`)
-//! 2. [`controller`] — the orchestration loop (`process.rs` is the entry point)
-//! 3. [`effects`] — how engine output becomes CodeEdit mutations (`dispatch.rs`)
-//! 4. [`host`] — how the engine requests services from the shell (`dispatch.rs`)
-//! 5. [`ui`] — how state becomes pixels (`coordinator.rs`, `snapshot.rs`)
-//!
-//! Cross-cutting modules (`config`, `settings`, `state`, `safety`) can be read
-//! on demand as the pipeline modules reference them.
 
 use godot::prelude::*;
 
-// Pipeline modules (ordered by keystroke data flow: input -> engine -> effects -> host -> ui).
 mod actions;
 mod bridge;
-mod controller;
-mod effects;
-mod ftplugin;
+mod helix;
+mod helix_controller;
 mod host;
-mod multi_cursor;
-mod ui;
-
-// Cross-cutting concerns (referenced on demand by the pipeline modules above).
-mod config;
+mod keys;
 mod logging;
 mod navigation;
 mod platform;
@@ -78,8 +43,9 @@ mod plugin;
 mod safety;
 mod scene_tree;
 mod settings;
-mod state;
 mod types;
+mod ui;
+mod user_config;
 
 #[cfg(test)]
 mod testing;
@@ -110,14 +76,14 @@ mod tests {
     /// that API must be exactly the oldest Godot the manifest admits.
     #[test]
     fn godot_api_matches_compatibility_minimum() {
-        let manifest = include_str!("../addons/godot_vim/godot_vim.gdextension");
+        let manifest = include_str!("../addons/godot_helix/godot_helix.gdextension");
         let minimum = manifest
             .lines()
             .find_map(|line| {
                 let (key, value) = line.split_once('=')?;
                 (key.trim() == "compatibility_minimum").then(|| value.trim().trim_matches('"'))
             })
-            .expect("compatibility_minimum missing from godot_vim.gdextension");
+            .expect("compatibility_minimum missing from godot_helix.gdextension");
         // Godot reads up to three dot-separated parts; a missing part is 0.
         let mut parts = minimum.split('.').map(|p| {
             p.parse::<u8>()
@@ -187,35 +153,6 @@ mod tests {
             .map(|(path, _)| path.display().to_string())
             .collect();
         assert!(users.is_empty(), "{needle} in {users:?}");
-    }
-
-    /// An empty complex operation chains Godot's undo, so the one guard
-    /// opens only after a non-empty change list.
-    #[test]
-    fn one_complex_op_guard_site_after_a_change_list() {
-        let needle = ["ComplexOpGuard", "::new("].concat();
-        let mut sites = Vec::new();
-        for (path, src) in rust_sources() {
-            let lines: Vec<&str> = src.lines().collect();
-            for (i, line) in lines.iter().enumerate() {
-                if line.contains(&needle) {
-                    let enclosing_if = lines[..i]
-                        .iter()
-                        .rev()
-                        .map(|l| l.trim())
-                        .find(|l| l.starts_with("if "))
-                        .map(str::to_owned);
-                    sites.push((format!("{}:{}", path.display(), i + 1), enclosing_if));
-                }
-            }
-        }
-        assert_eq!(sites.len(), 1, "{needle} sites: {sites:?}");
-        assert_eq!(
-            sites[0].1,
-            Some("if !changes.is_empty() {".to_owned()),
-            "{needle} at {}",
-            sites[0].0
-        );
     }
 
     /// `godot::sys` is gdext's private API and is renamed without notice.

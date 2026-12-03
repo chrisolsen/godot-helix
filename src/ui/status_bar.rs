@@ -25,7 +25,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use vim_core::primitives::{CommandLinePrompt, Mode};
+use crate::types::Mode;
 
 use crate::safety::panic_guard;
 
@@ -48,7 +48,6 @@ struct StatusBarTheme {
     mode_normal: Color,
     mode_insert: Color,
     mode_visual: Color,
-    mode_replace: Color,
     mode_command: Color,
     mode_recording: Color,
     text_fg: Color,
@@ -62,7 +61,6 @@ impl StatusBarTheme {
             mode_normal: colors.normal_bg,
             mode_insert: colors.insert_bg,
             mode_visual: colors.visual_bg,
-            mode_replace: colors.replace_bg,
             mode_command: colors.command_bg,
             mode_recording: colors.recording_bg,
             text_fg: colors.text_fg,
@@ -78,7 +76,6 @@ impl StatusBarTheme {
             mode_normal: defaults::status_bar_normal_bg(),
             mode_insert: defaults::status_bar_insert_bg(),
             mode_visual: defaults::status_bar_visual_bg(),
-            mode_replace: defaults::status_bar_replace_bg(),
             mode_command: defaults::status_bar_command_bg(),
             mode_recording: defaults::status_bar_recording_bg(),
             text_fg: defaults::status_bar_text_fg(),
@@ -91,14 +88,10 @@ impl StatusBarTheme {
             return self.mode_recording;
         }
         match mode {
+            Mode::Normal => self.mode_normal,
+            Mode::Select => self.mode_visual,
             Mode::Insert => self.mode_insert,
-            Mode::Visual(_) => self.mode_visual,
-            Mode::Replace => self.mode_replace,
-            Mode::CommandLine => self.mode_command,
-            // OperatorPending reuses visual color -- visually similar "pending" semantics.
-            Mode::OperatorPending(_) => self.mode_visual,
-            // Mode is #[non_exhaustive]; future variants fall back to normal.
-            _ => self.mode_normal,
+            Mode::Prompt => self.mode_command,
         }
     }
 }
@@ -168,7 +161,7 @@ impl IHBoxContainer for VimStatusBar {
 
                 let mut label = Label::new_alloc();
                 label.set_name("ModeLabel");
-                label.set_text("NORMAL");
+                label.set_text("NOR");
                 label.set_mouse_filter(MouseFilter::IGNORE);
 
                 panel.add_child(&label);
@@ -203,27 +196,23 @@ impl VimStatusBar {
         let is_recording = snap.recording_register.is_some();
 
         // Display priority cascade — first matching arm wins:
-        // vimdebug > command-line > message > recording > showcmd > pending keys > mode name.
+        // prompt > message > recording > pending keys > mode name.
         self.display_buffer.clear();
 
-        // Append cursor count when multi-cursor is active so the user can see
-        // how many cursors are live at a glance (e.g. "NORMAL (3 cursors)").
+        // Append the selection count when there are several.
+        let mode_name = snap.mode.short_name();
         let mode_display = if snap.cursor_count > 1 {
-            format!("{} ({} cursors)", snap.mode.short_name(), snap.cursor_count)
+            format!("{mode_name} ({} cursors)", snap.cursor_count)
         } else {
-            snap.mode.short_name().to_owned()
+            mode_name.to_owned()
         };
 
-        let text_color = if let Some(step) = snap.vimdebug.step_status() {
-            write!(self.display_buffer, "{step}").ok();
-            self.theme.text_fg
-        } else if let Some(ref prompt) = snap.cmdline.prompt {
-            let prompt_char = prompt_char_for(prompt);
+        let text_color = if let Some(cmdline) = &snap.cmdline {
             format_cmdline_into(
                 &mut self.display_buffer,
-                prompt_char,
-                &snap.cmdline.input,
-                snap.cmdline.cursor,
+                &cmdline.label,
+                &cmdline.input,
+                cmdline.cursor,
             );
             self.theme.text_fg
         } else if let Some(message) = snap.message.text() {
@@ -236,14 +225,6 @@ impl VimStatusBar {
         } else if let Some(reg) = snap.recording_register {
             write!(self.display_buffer, "recording @{reg} {mode_display}").ok();
             self.theme.text_fg
-        } else if !snap.pending_command.is_empty() {
-            write!(
-                self.display_buffer,
-                "{mode_display}  {}",
-                snap.pending_command
-            )
-            .ok();
-            self.theme.text_fg
         } else if !snap.pending_keys.is_empty() {
             write!(self.display_buffer, "{mode_display}  {}", snap.pending_keys).ok();
             self.theme.text_fg
@@ -251,14 +232,6 @@ impl VimStatusBar {
             self.display_buffer.push_str(&mode_display);
             self.theme.text_fg
         };
-
-        // Vimdebug annotations are appended regardless of which priority arm was taken.
-        if let Some(prov) = snap.vimdebug.provenance() {
-            write!(self.display_buffer, "  [{prov}]").ok();
-        }
-        if let Some(fx) = snap.vimdebug.effects() {
-            write!(self.display_buffer, "  fx: {fx}").ok();
-        }
 
         let bg_color = self.theme.bg_for_mode(snap.mode, is_recording);
 
@@ -369,17 +342,6 @@ impl VimStatusBar {
 // ─────────────────────────────────────────────────────────────────────────────
 // Command-line formatting helpers
 // ─────────────────────────────────────────────────────────────────────────────
-
-/// Map a [`CommandLinePrompt`] to its display character.
-fn prompt_char_for(prompt: &CommandLinePrompt) -> &'static str {
-    match prompt {
-        CommandLinePrompt::Ex => ":",
-        CommandLinePrompt::SearchForward => "/",
-        CommandLinePrompt::SearchBackward => "?",
-        // CommandLinePrompt is #[non_exhaustive].
-        _ => ":",
-    }
-}
 
 /// Allocating convenience wrapper for tests. Production code calls
 /// `format_cmdline_into` directly to reuse a pre-allocated buffer.
@@ -567,60 +529,5 @@ mod tests {
     #[test]
     fn format_cmdline_spaces_in_input() {
         assert_eq!(format_cmdline(":", "a b c", 2), ":a |b c");
-    }
-
-    // ── prompt_char_for ─────────────────────────────────────────────────
-
-    #[test]
-    fn prompt_char_for_ex() {
-        assert_eq!(prompt_char_for(&CommandLinePrompt::Ex), ":");
-    }
-
-    #[test]
-    fn prompt_char_for_search_forward() {
-        assert_eq!(prompt_char_for(&CommandLinePrompt::SearchForward), "/");
-    }
-
-    #[test]
-    fn prompt_char_for_search_backward() {
-        assert_eq!(prompt_char_for(&CommandLinePrompt::SearchBackward), "?");
-    }
-}
-
-#[cfg(test)]
-const HANDLED_COMMAND_LINE_PROMPTS: &[vim_core::primitives::CommandLinePrompt] = &[
-    vim_core::primitives::CommandLinePrompt::Ex,
-    vim_core::primitives::CommandLinePrompt::SearchForward,
-    vim_core::primitives::CommandLinePrompt::SearchBackward,
-    vim_core::primitives::CommandLinePrompt::ExVisual,
-];
-
-#[cfg(test)]
-mod command_line_prompt_coverage_tests {
-    use super::*;
-    use std::collections::HashSet;
-
-    #[test]
-    fn command_line_prompt_dispatch_covers_all_variants() {
-        let handled: HashSet<_> = HANDLED_COMMAND_LINE_PROMPTS.iter().copied().collect();
-        let all: HashSet<_> = CommandLinePrompt::ALL.iter().copied().collect();
-        let missing: Vec<_> = all.difference(&handled).collect();
-        assert!(
-            missing.is_empty(),
-            "Unhandled CommandLinePrompt variants: {:?}",
-            missing
-        );
-    }
-
-    #[test]
-    fn handled_command_line_prompts_has_no_duplicates() {
-        let mut seen = HashSet::new();
-        for kind in HANDLED_COMMAND_LINE_PROMPTS {
-            assert!(
-                seen.insert(kind),
-                "Duplicate in HANDLED_COMMAND_LINE_PROMPTS: {:?}",
-                kind
-            );
-        }
     }
 }

@@ -1,29 +1,57 @@
-//! Host request fulfillment — the Godot side of the host request/response protocol.
-//!
-//! The vim-core engine emits [`HostRequest`]s for side effects it cannot perform
-//! (file I/O, clipboard, shell commands, buffer navigation, Godot-specific
-//! editor operations). Each sub-module handles one domain. Every request carries
-//! a [`HostRequestId`] and resolves to a [`HostResult`] fed back via
-//! `complete_host_request()`, closing the async request lifecycle.
+//! What Helix's `:` commands and pickers do in Godot: saving, quitting,
+//! opening files, switching scripts, the plugin's own commands (`:run`,
+//! the debugger), and running shell filters.
 
 mod buffer;
-mod clipboard;
 mod custom_commands;
 mod dispatch;
 pub(crate) mod editor_host;
 pub(crate) mod error;
-mod eval;
 mod external;
 pub(crate) mod file;
+mod navigation;
 
-pub(crate) use dispatch::execute;
-pub(crate) use dispatch::SecurityPolicy;
+pub(crate) use dispatch::{execute, shell_allowed, HostRequest, SecurityPolicy, SHELL_DISABLED};
 pub(crate) use editor_host::GodotEditorHost;
 
-use vim_core::execution::{HostRequestId, HostResult};
-use vim_core::VimString;
+/// Tags a request in log lines and results.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct HostRequestId(u64);
 
-pub(crate) fn host_failure(id: HostRequestId, msg: impl Into<VimString>) -> HostResult {
+impl HostRequestId {
+    pub(crate) const fn new(id: u64) -> Self {
+        Self(id)
+    }
+}
+
+/// How a host request ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum HostResult {
+    Success {
+        id: HostRequestId,
+        message: Option<String>,
+    },
+    Failure {
+        id: HostRequestId,
+        error: String,
+    },
+    /// Text the request produced, such as a file's contents.
+    Data {
+        id: HostRequestId,
+        data: String,
+        offset: Option<usize>,
+    },
+    /// A shell filter's output.
+    FilteredRange {
+        id: HostRequestId,
+        replacement: String,
+        cursor_offset: Option<usize>,
+        stderr: Option<String>,
+        mark_dot_offset: Option<usize>,
+    },
+}
+
+pub(crate) fn host_failure(id: HostRequestId, msg: impl Into<String>) -> HostResult {
     HostResult::Failure {
         id,
         error: msg.into(),
@@ -34,24 +62,16 @@ pub(crate) fn host_success(id: HostRequestId) -> HostResult {
     HostResult::Success { id, message: None }
 }
 
-/// Whether the host runs one of godot-vim's own commands for the command
-/// line `command`, as `GodotHost::handle_request_inner` and
-/// `handle_custom_ex_command` match it.
-pub(crate) fn runs_own_command(command: &str) -> bool {
-    let command = command.trim();
-    custom_commands::list_all_commands().contains(&command)
-        || command == "perf reset"
-        || command.starts_with("vimdebug")
-        || command.starts_with("panelmap ")
-}
-
-/// Whether `command` names one of godot-vim's own commands, with or
-/// without arguments, so an argument form the host adds later is covered.
-pub(crate) fn names_own_command(command: &str) -> bool {
-    let name = command
-        .trim_start()
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .next()
-        .unwrap_or_default();
-    runs_own_command(command) || custom_commands::list_all_commands().contains(&name)
+/// Run the shell `command` with `input` on its stdin: its output, and
+/// whether it exited 0. Callers check the shell-execution policy first.
+pub(crate) fn run_shell_filter(input: &str, command: &str) -> (String, bool) {
+    match external::handle_filter(HostRequestId::new(0), input, command) {
+        HostResult::FilteredRange {
+            replacement,
+            stderr,
+            ..
+        } => (replacement.to_string(), stderr.is_none()),
+        HostResult::Failure { error, .. } => (error.to_string(), false),
+        _ => (String::new(), false),
+    }
 }

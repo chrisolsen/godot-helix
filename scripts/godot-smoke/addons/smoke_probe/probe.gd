@@ -46,11 +46,11 @@ func _process(_delta: float) -> void:
 			_press(KEY_I)
 			_phase = Phase.INSERT
 		Phase.INSERT:
-			if label.text == "INSERT":
+			if label.text == "INS":
 				_press(KEY_ESCAPE)
 				_phase = Phase.NORMAL
 		Phase.NORMAL:
-			if label.text == "NORMAL":
+			if label.text == "NOR":
 				_settle_until = Time.get_ticks_msec() + SETTLE_MS
 				_phase = Phase.SETTLE
 		Phase.SETTLE:

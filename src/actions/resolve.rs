@@ -41,8 +41,7 @@
 //!
 //! See `DESIGN-rebindable-nav.md` (design notes, kept outside this repo) §5.6 through §5.9.
 
-use vim_core::keymap::{KeyEvent, MappingEntry, TrieLookup};
-use vim_core::VimString;
+use crate::keys::{KeyEvent, MappingEntry, TrieLookup};
 
 use super::action::{ActionId, ActionRegistry, ActionSpec, Params, RuleTarget};
 use super::bind::{BindingIndex, Consumption, Repeat};
@@ -75,7 +74,7 @@ pub(crate) enum CandidateTarget {
     /// the registry so no registry borrow survives into `run`.
     Action(ActionId, &'static ActionSpec),
     /// One of Godot's own registered editor shortcuts, by path.
-    Shortcut(VimString),
+    Shortcut(String),
 }
 
 /// Compared by identity, not structurally: `ActionSpec` holds a `fn` pointer,
@@ -150,7 +149,7 @@ pub(crate) struct ResolveInput<'a> {
     pub(crate) path: &'a SurfacePath,
     pub(crate) index: &'a BindingIndex,
     pub(crate) registry: &'a ActionRegistry,
-    /// `VimController::could_start_mapping`, inverted polarity included.
+    /// `HelixController::could_start_mapping`, inverted polarity included.
     ///
     /// The transport passes
     /// `|k| controller.as_ref().is_some_and(|c| c.could_start_mapping(k))`,
@@ -158,10 +157,10 @@ pub(crate) struct ResolveInput<'a> {
     /// negated on both sides. Getting that flip wrong stops the plugin
     /// navigating panels in exactly the state where nothing else can either:
     /// no controller must mean INTERCEPT.
-    pub(crate) vim_claims: &'a dyn Fn(KeyEvent) -> bool,
+    pub(crate) editor_claims: &'a dyn Fn(KeyEvent) -> bool,
 }
 
-/// Whether the vim engine claims `key` — the `vim_claims` predicate, with the
+/// Whether the vim engine claims `key` — the `editor_claims` predicate, with the
 /// polarity flip written down once.
 ///
 /// The old dispatcher read
@@ -176,7 +175,7 @@ pub(crate) struct ResolveInput<'a> {
 ///
 /// Generic over the controller so the polarity is testable without a Godot
 /// runtime; the transport instantiates it at
-/// `VimController::could_start_mapping`.
+/// `HelixController::could_start_mapping`.
 pub(crate) fn engine_claims<C>(
     controller: Option<&C>,
     key: KeyEvent,
@@ -199,8 +198,8 @@ pub(crate) fn resolve(input: &ResolveInput<'_>) -> Resolution {
 
     // S6 — the editor arbitration seam. One gate, on the anchor surface,
     // after resolution has produced a winner and before anything executes.
-    if input.path.anchor_yields_to_engine && (input.vim_claims)(matched) {
-        log::trace!("resolve: yielding {matched} to the vim engine");
+    if input.path.anchor_yields_to_engine && (input.editor_claims)(matched) {
+        log::trace!("resolve: yielding {matched} to the editor");
         return Resolution::None(Stop::Yielded(matched));
     }
 
@@ -449,14 +448,13 @@ pub(crate) fn dispose(
 /// plugin/controller seam.
 ///
 /// `Candidate` already copies the `&'static ActionSpec` out of the registry,
-/// so `VimController` still "deliberately holds no reference" to the binding
+/// so `HelixController` still "deliberately holds no reference" to the binding
 /// plane (`controller/mod.rs`).
 ///
 /// A flat struct and not an enum: `candidates.is_empty()` IS the settled
 /// case, and `facts` cross on every keystroke, because a key no row claims
 /// can still be one of Godot's own popup keys.
 pub(crate) struct OverlayPlan {
-    pub(crate) facts: super::surface::OverlayFacts,
     pub(crate) candidates: Vec<Candidate>,
     pub(crate) is_echo: bool,
 }
@@ -468,7 +466,7 @@ mod tests {
     use crate::actions::caps::Caps;
     use crate::actions::specs;
     use crate::actions::surface::{Anchor, Forest, SurfacePath};
-    use vim_core::keymap::{Key as VimKey, MappingOwner, Modifiers};
+    use crate::keys::{Key as VimKey, MappingOwner, Modifiers};
 
     /// The whole shipped registry — `specs::SHIPPED` **plus** every
     /// `Provider::actions` table. Looping `SHIPPED` alone here would leave a
@@ -539,7 +537,7 @@ mod tests {
             path: p,
             index: &index,
             registry: &reg,
-            vim_claims: claims,
+            editor_claims: claims,
         })
     }
 
@@ -688,7 +686,7 @@ mod tests {
             path: p,
             index,
             registry: &reg,
-            vim_claims: NEVER,
+            editor_claims: NEVER,
         })
     }
 
@@ -800,7 +798,7 @@ mod tests {
             path: &p,
             index: &index,
             registry: &reg,
-            vim_claims: NEVER,
+            editor_claims: NEVER,
         });
         assert_eq!(stop_of(&res), Some(Stop::Native("dock")));
     }
@@ -1376,8 +1374,8 @@ mod tests {
         use super::*;
         use crate::actions::surface::fixtures::{code_edit, id, item_list, plain, tree};
         use crate::actions::surface::FocusChain;
+        use crate::types::Mode;
         use godot::global::Key as GodotKey;
-        use vim_core::primitives::{Mode, Operator, VisualType};
 
         const ATTACHED: i64 = 7;
 
@@ -1427,7 +1425,6 @@ mod tests {
                 false,
                 false,
                 false,
-                None,
             );
             resolve_with(&path, &probes, NEVER)
         }
@@ -1518,7 +1515,7 @@ mod tests {
         /// invariant the whole probe list exists to state: a guess about
         /// physical position must never beat the character the user actually
         /// typed. A user who wants the other behaviour writes two lines of
-        /// vimrc; a user who gets it silently cannot.
+        /// config; a user who gets it silently cannot.
         #[test]
         fn capslock_r_refreshes_and_that_is_the_documented_answer() {
             assert_eq!(
@@ -1540,12 +1537,12 @@ mod tests {
             // while the user is replacing a selection.
             for mode in [
                 Mode::Insert,
-                Mode::Replace,
-                Mode::VirtualReplace,
-                Mode::CommandLine,
-                Mode::Select(VisualType::Char),
-                Mode::Select(VisualType::Line),
-                Mode::Select(VisualType::Block),
+                Mode::Prompt,
+                Mode::Prompt,
+                Mode::Prompt,
+                Mode::Prompt,
+                Mode::Prompt,
+                Mode::Prompt,
             ] {
                 for key in [ctrl('h'), ctrl('j'), ctrl('k'), ctrl('l')] {
                     assert_eq!(
@@ -1559,11 +1556,7 @@ mod tests {
 
         #[test]
         fn nav_modes_do_intercept_the_panel_chords() {
-            for mode in [
-                Mode::Normal,
-                Mode::Visual(VisualType::Char),
-                Mode::OperatorPending(Operator::Delete),
-            ] {
+            for mode in [Mode::Normal, Mode::Select, Mode::Normal] {
                 assert_eq!(
                     action_of(&resolve_chain(&editor(Some(mode)), &[ctrl('h')], NEVER)),
                     Some("godotvim.focus.left"),

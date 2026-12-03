@@ -30,7 +30,7 @@ pub(crate) enum LogLevel {
 impl LogLevel {
     /// Parse from the case-sensitive EditorSettings enum string.
     /// Unknown values silently default to `Off` to avoid flooding the console
-    /// on a misconfigured `.godot-vimrc`.
+    /// on a misconfigured `config.toml`.
     pub(crate) fn from_setting(s: &str) -> Self {
         match s {
             "Off" => Self::Off,
@@ -63,20 +63,16 @@ struct GodotLogger;
 
 /// Shorten a `log` target path for display in Godot's Output panel.
 ///
-/// Strips the `godot_vim::` or `vim_core::` crate prefix (if present),
+/// Strips the `godot_helix::` crate prefix (if present),
 /// then keeps at most the last two `::` segments. This keeps log lines readable
 /// without sacrificing enough context to locate the source module:
 ///
-/// - `godot_vim::effects::marks` -> `effects::marks`
-/// - `vim_core::commands::helpers` -> `commands::helpers`
-/// - `godot_vim::ui::cursor_shape::CursorOverlay` -> `cursor_shape::CursorOverlay`
+/// - `godot_helix::effects::marks` -> `effects::marks`
+/// - `godot_helix::ui::cursor_shape::CursorOverlay` -> `cursor_shape::CursorOverlay`
 /// - `some_other_crate::foo::bar` -> `foo::bar`
 /// - `logging` -> `logging` (no separators -- returned as-is)
 fn shorten_target(target: &str) -> &str {
-    let stripped = target
-        .strip_prefix("godot_vim::")
-        .or_else(|| target.strip_prefix("vim_core::"))
-        .unwrap_or(target);
+    let stripped = target.strip_prefix("godot_helix::").unwrap_or(target);
 
     // Single-pass scan tracking the two most recent `::` positions.
     // When there are >=2 separators, we slice from the second-to-last one.
@@ -168,32 +164,24 @@ mod tests {
     // ---------------------------------------------------------------
 
     #[test]
-    fn shorten_godot_vim_two_segments() {
+    fn shorten_godot_helix_two_segments() {
         assert_eq!(
-            shorten_target("godot_vim::effects::marks"),
+            shorten_target("godot_helix::effects::marks"),
             "effects::marks"
-        );
-    }
-
-    #[test]
-    fn shorten_vim_core_two_segments() {
-        assert_eq!(
-            shorten_target("vim_core::commands::helpers"),
-            "commands::helpers"
         );
     }
 
     #[test]
     fn shorten_deep_path_three_plus_segments() {
         assert_eq!(
-            shorten_target("godot_vim::ui::cursor_shape::CursorOverlay"),
+            shorten_target("godot_helix::ui::cursor_shape::CursorOverlay"),
             "cursor_shape::CursorOverlay"
         );
     }
 
     #[test]
     fn shorten_single_segment_after_strip() {
-        assert_eq!(shorten_target("godot_vim::logging"), "logging");
+        assert_eq!(shorten_target("godot_helix::logging"), "logging");
     }
 
     #[test]

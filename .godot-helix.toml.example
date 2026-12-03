@@ -1,0 +1,47 @@
+## GodotHelix configuration
+##
+## Copy this file to res://.godot-helix.toml (in the project, shared with
+## everyone who opens it) or to user://godot-helix.toml (this project's user
+## data folder, yours only), or point the Config File Path editor setting at
+## a file anywhere, to use one config for every project. `:config-new`
+## writes it for you; `:config-reload` loads your changes.
+##
+## The format is Helix's own `[keys]` remapping:
+##   https://docs.helix-editor.com/remapping.html
+## Values are command names (see the keymap page for the full list), a
+## `:` command line, a list of commands run in order, or a table that opens
+## a menu of its own keys. Key names: `C-x` (Ctrl), `A-x` (Alt), `S-tab`,
+## `ret`, `esc`, `space`, `minus`, `F5`; a shifted char is written as itself
+## (`X`, `?`).
+##
+## Everything below is an example: remove the leading `#` to use a line.
+
+# [keys.normal]
+## Save with Ctrl+S, as most editors do. Helix uses C-s for save_selection.
+# "C-s" = ":w"
+## Run the project.
+# F5 = ":run"
+## Delete the current line in one key.
+# "A-x" = ["extend_line_below", "delete_selection"]
+## Add to the `g` menu.
+# g = { q = ":wq" }
+
+# [keys.insert]
+## Type `jk` quickly to leave Insert mode.
+# j = { k = "normal_mode" }
+
+# [keys.select]
+# "C-c" = "toggle_comments"
+
+## Keys for Godot's docks and panels, outside the script editor. Surfaces
+## are `panel`, `dock`, `dock.filesystem`, `dock.debugger`, `searchbox` and
+## more; `:panelmap` in the editor lists every binding and its surface.
+## A value is an action id, a table with `action`, `flags` and `params`,
+## or `false` to remove a shipped binding.
+
+# [panel."dock.filesystem"]
+# a = "godotvim.fs.create"
+# "C-r" = { action = "godotvim.fs.rename", flags = ["norepeat"] }
+
+# [panel.panel]
+# "C-h" = false

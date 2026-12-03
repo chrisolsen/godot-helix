@@ -57,7 +57,7 @@ pub(crate) fn install_panic_hook() {
                         .should_report(&format!("{location}:{msg}"), now_ms())
                 })
             {
-                godot_error!("GodotVim panic{location}: {msg}");
+                godot_error!("GodotHelix panic{location}: {msg}");
             }
             // Chain to the previous hook (typically gdext's default handler).
             previous(info);
@@ -129,7 +129,7 @@ where
                         .should_report(&format!("{label}:{msg}"), now_ms())
                 })
             {
-                godot_error!("GodotVim panic in {label}: {msg}");
+                godot_error!("GodotHelix panic in {label}: {msg}");
             }
             default
         }

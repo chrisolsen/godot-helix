@@ -1,4 +1,4 @@
-//! Translates Godot [`InputEventKey`] into vim-core [`KeyEvent`].
+//! Translates Godot [`InputEventKey`] into the plugin's [`KeyEvent`].
 //!
 //! The translation has three paths (in priority order):
 //! 1. **Named keys** — Enter, Escape, arrows, F-keys map directly.
@@ -9,10 +9,10 @@
 //!    modifier, since the shifted state is already encoded in the character
 //!    (e.g. `'A'` = Shift+a, `'@'` = Shift+2).
 
+use crate::keys::{Key, KeyEvent, Modifiers};
 use godot::classes::InputEventKey;
 use godot::global::Key as GodotKey;
 use godot::prelude::*;
-use vim_core::keymap::{Key, KeyEvent, Modifiers};
 
 /// Map Godot keycode to a named `Key`, or `None` to fall through to the
 /// unicode/Ctrl paths. Keypad digits are normalized to their ASCII equivalents
@@ -255,7 +255,7 @@ fn resolve_ctrl_key(
     None
 }
 
-/// Pure translation from raw key parameters to a vim-core [`KeyEvent`].
+/// Pure translation from raw key parameters to a [`KeyEvent`].
 ///
 /// Contains all mapping logic without any Godot FFI calls, making it
 /// independently testable.
@@ -434,7 +434,7 @@ pub(crate) fn translate_key(
     Some(event)
 }
 
-/// Convert a Godot `InputEventKey` into a vim-core `KeyEvent`.
+/// Convert a Godot `InputEventKey` into a `KeyEvent`.
 ///
 /// Thin wrapper that extracts fields from the event and delegates to
 /// [`translate_key`].
@@ -2076,7 +2076,7 @@ mod tests {
         assert_eq!(result, Some(KeyEvent::new(Key::Char('@'), Modifiers::CTRL)));
     }
 
-    /// Drift guard: Ctrl+Space reaches vim-core as Ctrl+@ (Key::Char('@')
+    /// Drift guard: Ctrl+Space reaches the plugin as Ctrl+@ (Key::Char('@')
     /// with CTRL), Vim's i_CTRL-@, once the user takes it out of Godot's
     /// Completion Query, and a `panelmap editor.completion <C-@>` row is
     /// spelled that way (REFERENCE.md). If someone changes resolve_ctrl_key's
@@ -2586,8 +2586,8 @@ mod tests {
     /// printable ASCII character has a row.
     #[test]
     fn suite_key_table_decodes_as_its_notation() {
+        use crate::keys::parse_keys;
         use godot::obj::EngineEnum;
-        use vim_core::execution::parse_keys_from_string;
 
         let table = include_str!("../../scripts/godot-suite/keys.tsv");
         let key = |s: &str| {
@@ -2606,9 +2606,9 @@ mod tests {
             let (token, keycode, physical) = (cols[0], key(cols[1]), key(cols[2]));
             let unicode: u32 = cols[3].parse().expect("unicode");
             let shift = cols[4].contains('S');
-            // vim-core has no keypad names; godot-vim reads keypad Enter as Enter.
+            // Key notation has no keypad names; the plugin reads keypad Enter as Enter.
             let notation = if token == "<kEnter>" { "<CR>" } else { token };
-            let want = parse_keys_from_string(notation);
+            let want = parse_keys(notation);
             assert_eq!(want.len(), 1, "{token} is not one key");
             assert_eq!(
                 translate_key(keycode, physical, unicode, false, false, shift, false),
@@ -2616,7 +2616,7 @@ mod tests {
                 "row {line:?}"
             );
             if token.len() == 1 && token.chars().all(|c| c.is_ascii_lowercase()) {
-                let chord = parse_keys_from_string(&format!("<C-{token}>"));
+                let chord = parse_keys(&format!("<C-{token}>"));
                 for u in [0, unicode] {
                     assert_eq!(
                         translate_key(keycode, physical, u, true, false, false, false),

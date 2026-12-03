@@ -1,0 +1,6 @@
+[keys.normal]
+X = "switch_to_uppercase"
+"C-h" = "switch_to_uppercase"
+
+[keys.insert]
+j = { k = "normal_mode" }

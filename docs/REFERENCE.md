@@ -1,557 +1,1089 @@
-# GodotVim Reference
+# GodotHelix Reference
 
-Complete reference for settings, commands, modes, motions, operators, text objects, registers, and configuration syntax. For a quick overview, see the [README](../README.md).
+Everything GodotHelix does: modes, every default key, registers, search, the
+`:` commands, the Godot commands, `config.toml`, the panel key bindings, the
+settings and the security model. For a quick overview, see the
+[README](../README.md). The keymap follows
+[Helix's default keymap](https://docs.helix-editor.com/keymap.html); this page
+says where GodotHelix differs from it.
+
+Two names still say "vim", so existing settings and configs carry over: the
+Editor Settings section **Plugins > GodotVim** and the `godotvim.*` panel
+action ids.
 
 ---
 
 ## Table of Contents
 
 - [Modes](#modes)
-- [Motions](#motions)
-- [Operators](#operators)
-- [Text Objects](#text-objects)
-- [Registers and Macros](#registers-and-macros)
-- [Search and Replace](#search-and-replace)
-- [Marks and Jumps](#marks-and-jumps)
-- [Insert Mode](#insert-mode)
-- [Visual Block](#visual-block)
-- [Standard Ex Commands](#standard-ex-commands)
-- [Undo Tree](#undo-tree)
-- [Fold Commands](#fold-commands)
-- [Vim Options (`:set`)](#vim-options-set)
-- [Filetype Plugins](#filetype-plugins)
+- [How keys reach the editor](#how-keys-reach-the-editor)
+- [Normal mode](#normal-mode)
+- [Select mode](#select-mode)
+- [Goto mode (`g`)](#goto-mode-g)
+- [Match mode (`m`)](#match-mode-m)
+- [View mode (`z` and `Z`)](#view-mode-z-and-z)
+- [Window mode (`Ctrl-w`)](#window-mode-ctrl-w)
+- [Space mode](#space-mode)
+- [Unimpaired (`[` and `]`)](#unimpaired--and-)
+- [Insert mode](#insert-mode)
+- [Not available in Godot](#not-available-in-godot)
+- [Registers and macros](#registers-and-macros)
+- [Search and prompts](#search-and-prompts)
+- [`:` commands](#-commands)
+- [Godot commands](#godot-commands)
+- [config.toml](#configtoml)
+- [Panel key bindings](#panel-key-bindings)
 - [Settings](#settings)
-- [Custom Commands](#custom-commands)
-- [Preset Mappings](#preset-mappings)
-- [.godot-vimrc Syntax](#godot-vimrc-syntax)
-- [Panel Key Bindings (panelmap)](#panel-key-bindings-panelmap)
 - [Security](#security)
-- [Status Bar](#status-bar)
-- [Line Numbers](#line-numbers)
-- [Custom Cursor](#custom-cursor)
+- [Status bar](#status-bar)
+- [Line numbers](#line-numbers)
+- [Cursor](#cursor)
 
 ---
 
 ## Modes
 
-| Mode | Entry | Cursor shape |
-|------|-------|-------------|
-| Normal | `Escape` | Block (white) |
-| Insert | `i`, `a`, `o`, `O`, `c`, `s` | Beam (green) |
-| Visual | `v` (char), `V` (line), `Ctrl-V` (block) | Block (orange) |
-| Replace | `R` | Underline (red) |
-| Command-line | `:`, `/`, `?` | Block (blinking) |
-| Select | `gh` | Block (orange) |
-| Operator-pending | `d`, `c`, `y`, `>`, etc. | Half block for `d`, `c`, `y` and the case operators, block otherwise; the hue rotates per operator |
+| Mode | Status bar | Enter with | Leave with | Cursor |
+|------|-----------|------------|------------|--------|
+| Normal | `NOR` | `Esc` | | Block |
+| Insert | `INS` | `i`, `a`, `I`, `A`, `o`, `O`, `c` | `Esc` | Beam |
+| Select | `SEL` | `v` | `v`, `Esc` | Block |
+
+As in Helix, every command acts on the current **selections**. In Normal mode
+there is always at least a one-character selection under the cursor; motions
+such as `w` replace it, and in Select mode they extend it. `d`, `c`, `y` and
+the rest then act on what is selected.
+
+A prompt (`:`, `/`, `s`, `|` and the others) is not a mode of its own: it
+opens on the status bar over whatever mode you were in.
 
 ---
 
-## Motions
+## How keys reach the editor
 
-The full composable Vim grammar. Operators compose with motions and text objects, counts multiply, registers route output:
+- **Normal and Select mode.** Every key goes to GodotHelix. A key with no
+  binding that carries Ctrl or Alt, or a function key, is handed to Godot, so
+  F5, Ctrl+Z, Ctrl+Y and your own editor shortcuts keep working where Helix
+  binds nothing. An unbound plain key is swallowed, so it never types into
+  the buffer.
+- **Insert mode.** Godot types the text, so its auto-indent, auto-closing
+  brackets and code completion work exactly as with the plugin off. Only the
+  keys bound in the [Insert keymap](#insert-mode) reach GodotHelix; Enter,
+  Tab, Backspace, Delete and the arrow keys are Godot's.
+- **Passthrough Keys** (see [Settings](#settings)) are handed to Godot in
+  every mode.
+- **Outside the script editor** (docks, panels, the completion popup), keys
+  go through the [panel key bindings](#panel-key-bindings).
 
-```
-[count] [register] operator [count] motion/textobject
-```
+Key names in this page and in `config.toml` use Helix's notation: `C-x` is
+Ctrl+x, `A-x` is Alt+x, `S-tab` is Shift+Tab, and a shifted character is
+written as itself (`X`, `?`). Named keys are `esc`, `ret`, `tab`,
+`backspace`, `del`, `ins`, `up`, `down`, `left`, `right`, `home`, `end`,
+`pageup`, `pagedown`, `space`, `minus`, `lt`, `gt` and `F1` to `F12`. Meta
+(Cmd) chords are never GodotHelix's; they always go to Godot.
 
-| Category | Keys |
-|----------|------|
-| Character | `h`, `j`, `k`, `l` |
-| Word | `w`, `W`, `b`, `B`, `e`, `E`, `ge`, `gE` |
-| Line | `0`, `^`, `$`, `g_`, `\|` |
-| Screen line | `gj`, `gk`, `g0`, `g^`, `g$`, `gm`, `gM` (`g0`/`g^`/`g$` fall back to physical-line equivalents) |
-| Document | `gg`, `G`, `{count}G`, `{n}%`, `go` (goto byte) |
-| Find char | `f{c}`, `F{c}`, `t{c}`, `T{c}`, `;`, `,` |
-| Search | `/`, `?`, `n`, `N`, `*`, `#`, `g*`, `g#`, `gn`, `gN` |
-| Paragraph / Sentence | `{`, `}`, `(`, `)` |
-| Brackets | `%`, `[(`, `])`, `[{`, `]}`, `[[`, `]]`, `[]`, `][` |
-| Mark navigation | `]'`, `['` |
-| Indent navigation | `[i`, `]i`, `[-`, `]-`, `[+`, `]+` |
-| Changelist | `g;`, `g,` |
-| Scroll | `Ctrl-D`, `Ctrl-U`, `Ctrl-F`, `Ctrl-B`, `Ctrl-E`, `Ctrl-Y` |
-| Scroll position | `zz`, `zt`, `zb` |
-| Screen position | `H`, `M`, `L` |
-
----
-
-## Operators
-
-| Key | Operation |
-|-----|-----------|
-| `d` | Delete |
-| `c` | Change (delete + insert) |
-| `y` | Yank (copy) |
-| `>` | Indent |
-| `<` | Outdent |
-| `=` | Reindent |
-| `gu` | Lowercase |
-| `gU` | Uppercase |
-| `g~` | Toggle case |
-| `gq` | Format / wrap text |
-| `gw` | Format / wrap text (keep cursor position) |
-| `g?` | ROT13 encode |
+A count goes before a command: `3w`, `5x`, `2p`. The keys typed so far show in
+the status bar, such as `NOR  g` or `NOR  3`. A pending minor mode (`g`,
+`space`, ...) waits for its next key indefinitely, as in Helix; `Esc` or any
+unbound key closes it.
 
 ---
 
-## Text Objects
+## Normal mode
 
-| Inner | Around | Object |
-|-------|--------|--------|
-| `iw` | `aw` | word |
-| `iW` | `aW` | WORD |
-| `is` | `as` | sentence |
-| `ip` | `ap` | paragraph |
-| `i"` | `a"` | double quotes |
-| `i'` | `a'` | single quotes |
-| `` i` `` | `` a` `` | backticks |
-| `i(` / `i)` | `a(` / `a)` | parentheses |
-| `i{` / `iB` | `a{` / `aB` | braces |
-| `i[` | `a[` | brackets |
-| `ie` | `ae` | entire buffer |
-| `ii` | `ai` | indent level |
-| `ib` | `ab` | any bracket, tightest enclosing `()`, `[]`, `{}`, `<>`; nearest pair as fallback |
-| `iq` | `aq` | any quote (nearest `"`, `'`, `` ` ``) |
-| `im` | `am` | symbol / identifier |
+Command names are the ones `config.toml` uses. "Not available" means the key
+shows an error in the status bar instead; see
+[Not available in Godot](#not-available-in-godot).
+
+### Movement
+
+| Key | Command | Does |
+|-----|---------|------|
+| `h`, `left` | `move_char_left` | Move left |
+| `j`, `down` | `move_visual_line_down` | Move down |
+| `k`, `up` | `move_visual_line_up` | Move up |
+| `l`, `right` | `move_char_right` | Move right |
+| `w` | `move_next_word_start` | Select to the start of the next word |
+| `b` | `move_prev_word_start` | Select to the start of the previous word |
+| `e` | `move_next_word_end` | Select to the end of the next word |
+| `W` | `move_next_long_word_start` | Same as `w`, for WORDs (split on whitespace only) |
+| `B` | `move_prev_long_word_start` | Same as `b`, for WORDs |
+| `E` | `move_next_long_word_end` | Same as `e`, for WORDs |
+| `t{c}` | `find_till_char` | Select up to the next `{c}` |
+| `f{c}` | `find_next_char` | Select up to and including the next `{c}` |
+| `T{c}` | `till_prev_char` | Select back to just after the previous `{c}` |
+| `F{c}` | `find_prev_char` | Select back to and including the previous `{c}` |
+| `G` | `goto_line` | Go to line `[count]`; without a count, the last line |
+| `A-.` | `repeat_last_motion` | Repeat the last `f`/`t`/`F`/`T` or `]p`/`[p` |
+| `home` | `goto_line_start` | Go to the start of the line |
+| `end` | `goto_line_end` | Go to the end of the line |
+| `C-b`, `pageup` | `page_up` | Move a page up |
+| `C-f`, `pagedown` | `page_down` | Move a page down |
+| `C-u` | `page_cursor_half_up` | Move half a page up |
+| `C-d` | `page_cursor_half_down` | Move half a page down |
+| `C-i`, `tab` | `jump_forward` | Forward in the jumplist |
+| `C-o` | `jump_backward` | Back in the jumplist |
+| `C-s` | `save_selection` | Save the selection to the jumplist |
+
+The jumplist belongs to the file: `C-o` and `C-i` do not switch script tabs.
+`gg`, `G`, `ge`, `%`, searches and `:N` add to it.
+
+### Changes
+
+| Key | Command | Does |
+|-----|---------|------|
+| `r{c}` | `replace` | Replace every selected character with `{c}` |
+| `R` | `replace_with_yanked` | Replace the selections with the yanked text |
+| `~` | `switch_case` | Switch the case of the selected text |
+| `` ` `` | `switch_to_lowercase` | Lower-case the selected text |
+| ``A-` `` | `switch_to_uppercase` | Upper-case the selected text |
+| `i` | `insert_mode` | Insert before the selection |
+| `a` | `append_mode` | Insert after the selection |
+| `I` | `insert_at_line_start` | Insert at the first non-blank of the line |
+| `A` | `insert_at_line_end` | Insert at the end of the line |
+| `o` | `open_below` | Open a new line below |
+| `O` | `open_above` | Open a new line above |
+| `.` | `repeat_last_insert` | Repeat the last insert |
+| `u` | `undo` | Undo |
+| `U` | `redo` | Redo |
+| `A-u` | `earlier` | Same as `u` (there is no time-based history) |
+| `A-U` | `later` | Same as `U` |
+| `y` | `yank` | Yank the selections |
+| `p` | `paste_after` | Paste after the selection |
+| `P` | `paste_before` | Paste before the selection |
+| `"{r}` | `select_register` | Use register `{r}` for the next command |
+| `>` | `indent` | Indent the selected lines |
+| `<` | `unindent` | Unindent the selected lines |
+| `=` | `format_selections` | Run Godot's **Auto Indent** (`script_text_editor/auto_indent`) |
+| `d` | `delete_selection` | Delete the selections, yanking them |
+| `A-d` | `delete_selection_noyank` | Delete without yanking |
+| `c` | `change_selection` | Delete the selections and enter Insert mode |
+| `A-c` | `change_selection_noyank` | Change without yanking |
+| `C-a` | `increment` | Add `[count]` to the number at or after the cursor |
+| `C-x` | `decrement` | Subtract `[count]` from it |
+| `Q` | `record_macro` | Start or stop recording a macro |
+| `q` | `replay_macro` | Replay a macro |
+| `\|` | `shell_pipe` | Pipe each selection through a shell command and replace it with the output |
+| `A-\|` | `shell_pipe_to` | Pipe each selection into a shell command and ignore the output |
+| `!` | `shell_insert_output` | Insert a shell command's output before each selection |
+| `A-!` | `shell_append_output` | Append a shell command's output after each selection |
+| `$` | `shell_keep_pipe` | Keep the selections for which a shell command exits 0 |
+
+The shell keys run only when **Shell Execution** is `Enabled`; see
+[Security](#security).
+
+`.` repeats the last insert by replaying its keys, including the command that
+entered Insert mode (`i`, `o`, `c`, ...). Text that Godot inserted when you
+accepted a completion is not replayed as the completed text; only the keys
+you typed are.
+
+`u` and `U` are GodotHelix's own history: one step per insert, and one per
+command outside Insert mode. Ctrl+Z and Ctrl+Y are not bound, so they reach
+Godot and run its own undo and redo.
+
+### Selection manipulation
+
+| Key | Command | Does |
+|-----|---------|------|
+| `s` | `select_regex` | Select every regex match inside the selections |
+| `S` | `split_selection` | Split the selections on a regex |
+| `A-s` | `split_selection_on_newline` | Split the selections into lines |
+| `A-minus` | `merge_selections` | Merge the selections into one |
+| `A-_` | `merge_consecutive_selections` | Merge selections that touch |
+| `&` | `align_selections` | Align the selections in a column (each on its own line) |
+| `_` | `trim_selections` | Trim whitespace from the ends of the selections |
+| `;` | `collapse_selection` | Collapse each selection to its cursor |
+| `A-;` | `flip_selections` | Swap each selection's cursor and anchor |
+| `A-:` | `ensure_selections_forward` | Make every selection forward |
+| `,` | `keep_primary_selection` | Keep only the primary selection |
+| `A-,` | `remove_primary_selection` | Drop the primary selection |
+| `C` | `copy_selection_on_next_line` | Copy the selection to the next line (adds a cursor) |
+| `A-C` | `copy_selection_on_prev_line` | Copy the selection to the previous line |
+| `(` | `rotate_selections_backward` | Make the previous selection primary |
+| `)` | `rotate_selections_forward` | Make the next selection primary |
+| `A-(` | `rotate_selection_contents_backward` | Rotate the selections' contents backward |
+| `A-)` | `rotate_selection_contents_forward` | Rotate the selections' contents forward |
+| `%` | `select_all` | Select the whole file |
+| `x` | `extend_line_below` | Select the line; again to extend by a line |
+| `X` | `extend_to_line_bounds` | Extend the selections to whole lines |
+| `A-x` | `shrink_to_line_bounds` | Shrink the selections to whole lines |
+| `J` | `join_selections` | Join the selected lines |
+| `A-J` | `join_selections_space` | Join the lines and select the inserted spaces |
+| `K` | `keep_selections` | Keep the selections that match a regex |
+| `A-K` | `remove_selections` | Drop the selections that match a regex |
+| `C-c` | `toggle_comments` | Comment or uncomment the selected lines |
+| `A-o`, `A-up` | `expand_selection` | Grow to the enclosing bracket or quote pair (inside, then around, then the next pair out) |
+| `A-i`, `A-down` | `shrink_selection` | Undo the last `A-o` |
+| `A-p`, `A-left` | `select_prev_sibling` | Not available |
+| `A-n`, `A-right` | `select_next_sibling` | Not available |
+| `A-a` | `select_all_siblings` | Not available |
+| `A-I`, `A-S-down` | `select_all_children` | Not available |
+| `A-e` | `move_parent_node_end` | Not available |
+| `A-b` | `move_parent_node_start` | Not available |
+
+`A-o` and `A-i` work on bracket and quote pairs, since Godot has no syntax
+tree to expand along. `C-c` uses the script's line-comment token (`#` for
+GDScript, `//` for shaders and C#).
+
+The status bar shows how many selections there are, as `NOR (3 cursors)`.
+Mouse clicks and drags set the selection; a drag in Normal mode makes a
+selection, as in Helix. Alt+click carets that Godot adds become extra
+selections.
+
+### Search
+
+| Key | Command | Does |
+|-----|---------|------|
+| `/` | `search` | Search forward |
+| `?` | `rsearch` | Search backward |
+| `n` | `search_next` | Select the next match |
+| `N` | `search_prev` | Select the previous match |
+| `*` | `search_selection_detect_word_boundaries` | Use the selections as the search pattern, with word boundaries |
+| `A-*` | `search_selection` | Use the selections as the search pattern |
+
+See [Search and prompts](#search-and-prompts).
+
+### Modes and menus
+
+| Key | Command or menu | Does |
+|-----|-----------------|------|
+| `v` | `select_mode` | Enter Select mode |
+| `:` | `command_mode` | Open the `:` prompt |
+| `esc` | `normal_mode` | In Normal mode, drop a register chosen with `"` |
+| `g` | menu | [Goto mode](#goto-mode-g) |
+| `m` | menu | [Match mode](#match-mode-m) |
+| `z` | menu | [View mode](#view-mode-z-and-z) |
+| `Z` | menu | Sticky view mode: stays open until `Esc` |
+| `C-w` | menu | [Window mode](#window-mode-ctrl-w) |
+| `space` | menu | [Space mode](#space-mode) |
+| `[`, `]` | menus | [Unimpaired](#unimpaired--and-) |
 
 ---
 
-## Registers and Macros
+## Select mode
 
-**Named registers:** `"a`-`"z` (lowercase set, uppercase append).
+Select mode (`SEL`) has Normal mode's keys, with every motion extending the
+selection instead of replacing it:
 
-**Numbered registers:** `"0` (last yank), `"1`-`"9` (delete history).
+| Normal command | Becomes in Select mode |
+|----------------|------------------------|
+| `move_char_left`, `move_char_right` | `extend_char_left`, `extend_char_right` |
+| `move_visual_line_down`, `move_visual_line_up` | `extend_visual_line_down`, `extend_visual_line_up` |
+| `move_line_down`, `move_line_up` | `extend_line_down`, `extend_line_up` |
+| `move_next_word_start`, `move_prev_word_start`, `move_next_word_end` | `extend_next_word_start`, `extend_prev_word_start`, `extend_next_word_end` |
+| the three long-word motions | `extend_next_long_word_start`, `extend_prev_long_word_start`, `extend_next_long_word_end` |
+| `find_till_char`, `find_next_char`, `till_prev_char`, `find_prev_char` | `extend_till_char`, `extend_next_char`, `extend_till_prev_char`, `extend_prev_char` |
+| `goto_line_start`, `goto_line_end`, `goto_first_nonwhitespace` | `extend_to_line_start`, `extend_to_line_end`, `extend_to_first_nonwhitespace` |
+| `goto_file_start`, `goto_last_line`, `goto_line`, `goto_column` | `extend_to_file_start`, `extend_to_last_line`, `extend_to_line`, `extend_to_column` |
+| `search_next`, `search_prev` | `extend_search_next`, `extend_search_prev`: add the match as a new selection |
 
-**Special registers:** `""` (unnamed), `"_` (black hole), `"+`/`"*` (system clipboard), `".` (last insert), `"%` (filename).
-
-**Expression register:** `Ctrl-R =` in Insert/Command-line mode. Supports string literals, integer literals, `mode()`, and `nr2char(N)`. Complex VimL expressions are not supported.
-
-**Macros:** `qa` to record into register `a`, `q` to stop, `@a` to replay, `@@` to repeat last.
-
-**Dot repeat:** `.` replays the last edit (insert, operator, or command). `g.` repeats the last edit with intent (preserving cursor semantics for multi-cursor workflows).
-
----
-
-## Search and Replace
-
-- **Incremental search**: results highlight in real-time as you type `/pattern` or `?pattern`.
-- **Live substitute match highlighting**: `:s/old/new/g` highlights match regions in yellow as you type the pattern, showing exactly what will be affected before Enter (`inccommand` setting). Note: highlights the match locations, not the replacement text.
-- **Regex support**: Vim-compatible regex with all four magic modes.
-- **Search commands**: `*`, `#`, `gn`, `gN`, `n`, `N`, `hlsearch`, `:noh`.
+Paging, `gt`/`gc`/`gb`, `g.`, `mm`, `]p`/`[p` and `:N` extend in Select mode
+too, and `mi`/`ma` add the text object to the selection. `v` and `Esc` go back
+to Normal mode.
 
 ---
 
-## Marks and Jumps
+## Goto mode (`g`)
 
-- **Local marks:** `'a`-`'z` (line), `` `a ``-`` `z `` (exact position).
-- **Global marks:** `'A`-`'Z` (cross-buffer).
-- **Special marks:** `''` (last jump), `'.` (last edit), `'^` (last insert).
-- **Jump list:** `Ctrl-O` (older), `Ctrl-I` (newer).
-- **Change list:** `g;` (older change), `g,` (newer change).
-- **Last visual:** `gv` (reselect last visual selection).
+| Key | Command | Does |
+|-----|---------|------|
+| `g` | `goto_file_start` | Go to the first line, or line `[count]` |
+| `\|` | `goto_column` | Go to column `[count]` (the first without one) |
+| `e` | `goto_last_line` | Go to the last line |
+| `f` | `goto_file` | Not available |
+| `h` | `goto_line_start` | Go to the start of the line |
+| `l` | `goto_line_end` | Go to the end of the line |
+| `s` | `goto_first_nonwhitespace` | Go to the first non-blank of the line |
+| `t` | `goto_window_top` | Go to the top of the screen |
+| `c` | `goto_window_center` | Go to the middle of the screen |
+| `b` | `goto_window_bottom` | Go to the bottom of the screen |
+| `d` | `goto_definition` | Godot's go to definition |
+| `y` | `goto_type_definition` | Godot's go to definition (Godot has one lookup) |
+| `r` | `goto_reference` | Not available |
+| `i` | `goto_implementation` | Godot's go to definition |
+| `a` | `goto_last_accessed_file` | Godot's **Go to Previous** in the script history (`script_editor/history_previous`) |
+| `m` | `goto_last_modified_file` | Not available |
+| `n` | `goto_next_buffer` | Next script tab |
+| `p` | `goto_previous_buffer` | Previous script tab |
+| `.` | `goto_last_modification` | Go to the last change in this file |
+| `j` | `move_line_down` | Move down |
+| `k` | `move_line_up` | Move up |
+| `w` | `goto_word` | Not available (jump labels) |
 
 ---
 
-## Insert Mode
+## Match mode (`m`)
 
-All standard insert-mode keybindings:
+| Key | Command | Does |
+|-----|---------|------|
+| `m` | `match_brackets` | Go to the matching bracket |
+| `s{c}` | `surround_add` | Surround the selections with `{c}` and its pair |
+| `r{from}{to}` | `surround_replace` | Replace the surrounding `{from}` pair with `{to}` |
+| `d{c}` | `surround_delete` | Delete the surrounding `{c}` pair |
+| `a{obj}` | `select_textobject_around` | Select around a text object |
+| `i{obj}` | `select_textobject_inner` | Select inside a text object |
 
-| Key | Action |
-|-----|--------|
-| `Ctrl-R {reg}` | Insert contents of register (`=` register: string/int literals, `mode()`, `nr2char(N)` only) |
-| `Ctrl-W` | Delete word before cursor |
-| `Ctrl-U` | Delete to start of line |
-| `Ctrl-O` | Execute one Normal-mode command, then return to Insert |
-| `Ctrl-A` | Re-insert last inserted text |
-| `Ctrl-@` | Insert the last inserted text and leave Insert. Godot reports Ctrl+Space as `Ctrl-@`, and Ctrl+Space is Godot's Completion Query, so this runs only once you remove Ctrl+Space from Completion Query in **Editor Settings > Shortcuts** |
-| `Ctrl-T` | Increase indent of current line |
-| `Ctrl-D` | Decrease indent of current line |
-| `Ctrl-E` | Insert character from line below (with the completion popup visible: close the popup) |
-| `Ctrl-Y` | Insert character from line above (with the completion popup visible: accept the candidate) |
-| `Ctrl-V {char}` | Insert literal character / unicode codepoint |
-| `Ctrl-G u` | Break undo sequence |
-| `Ctrl-G U` | Don't break undo on next cursor movement |
-| `Ctrl-N` | Next completion candidate, opening the popup if closed |
-| `Ctrl-P` | Previous completion candidate, opening the popup if closed |
-| `Ctrl-Space` | Open the completion popup, or query it again: Godot's Completion Query, in Insert, Replace and Virtual Replace, also when Code Complete Enabled is off |
+Text objects: `w` (word), `W` (WORD), `p` (paragraph), `m` (the closest
+surrounding pair of any kind), `(`, `[`, `{`, `<` (or their closing
+characters), and the quotes `"`, `'` and `` ` ``. A count picks an outer pair:
+`2mi(`. Helix's tree-sitter objects (`f`, `t`, `a`, `c`, `T`, `e`, `x`, `g`)
+select nothing.
 
-Auto-pair insertion for `()`, `[]`, `{}`, `""`, `''`, `` `` `` is GodotVim's own
-reimplementation of Godot's `CodeEdit` behaviour, not a delegation to it
-(`src/effects/auto_brace.rs`): `handle_unicode_input` is not callable from gdext.
-The pair list comes from `get_auto_brace_completion_pairs()` on the attached
-`CodeEdit` rather than from a hardcoded table, so it follows what Godot's editor
-is configured with.
+---
+
+## View mode (`z` and `Z`)
+
+`Z` opens the same menu as `z` but keeps it open after each key, so `Zjjj`
+scrolls three lines; `Esc` closes it.
+
+| Key | Command | Does |
+|-----|---------|------|
+| `z`, `c` | `align_view_center` | Centre the line in the view |
+| `t` | `align_view_top` | Put the line at the top of the view |
+| `b` | `align_view_bottom` | Put the line at the bottom of the view |
+| `m` | `align_view_middle` | Keeps the cursor in view (Godot's editor has no horizontal centring here) |
+| `j`, `down` | `scroll_down` | Scroll down a line |
+| `k`, `up` | `scroll_up` | Scroll up a line |
+| `C-f`, `pagedown` | `page_down` | Move a page down |
+| `C-b`, `pageup` | `page_up` | Move a page up |
+| `C-d` | `page_cursor_half_down` | Move half a page down |
+| `C-u` | `page_cursor_half_up` | Move half a page up |
+
+---
+
+## Window mode (`Ctrl-w`)
+
+Godot's script editor has no window splits, so window mode moves focus
+between Godot's panels instead. The same keys work under `space w`.
+
+| Key | Command | Does |
+|-----|---------|------|
+| `w`, `C-w` | `rotate_view` | Move focus to the next panel (`godotvim.focus.cycle_next`) |
+| `h`, `C-h`, `left` | `jump_view_left` | Move focus to the panel on the left |
+| `j`, `C-j`, `down` | `jump_view_down` | Move focus to the panel below |
+| `k`, `C-k`, `up` | `jump_view_up` | Move focus to the panel above |
+| `l`, `C-l`, `right` | `jump_view_right` | Move focus to the panel on the right |
+| `q`, `C-q` | `wclose` | Close the script tab (`script_editor/close_file`) |
+| `v`, `C-v` | `vsplit` | Not available |
+| `s`, `C-s` | `hsplit` | Not available |
+| `f` | `goto_file_hsplit` | Not available |
+| `F` | `goto_file_vsplit` | Not available |
+| `o`, `C-o` | `wonly` | Not available |
+| `H`, `J`, `K`, `L` | `swap_view_*` | Not available |
+
+In Normal and Select mode, `C-h`, `C-j`, `C-k` and `C-l` move focus between
+panels directly too; that is a [panel binding](#panel-key-bindings) on the
+`panel` surface.
+
+---
+
+## Space mode
+
+| Key | Command | Does |
+|-----|---------|------|
+| `f` | `file_picker` | Godot's **Quick Open** (`editor/quick_open`) |
+| `F` | `file_picker_in_current_directory` | Godot's **Quick Open** |
+| `b` | `buffer_picker` | Godot's **Quick Open Script** (`editor/quick_open_script`) |
+| `j` | `jumplist_picker` | Not available |
+| `g` | `changed_file_picker` | Not available |
+| `k` | `hover` | Godot's documentation tooltip for the symbol under the cursor |
+| `s` | `symbol_picker` | Godot's **Go to Function** (`script_text_editor/goto_function`) |
+| `S` | `workspace_symbol_picker` | Not available |
+| `d` | `diagnostics_picker` | Not available |
+| `D` | `workspace_diagnostics_picker` | Not available |
+| `r` | `rename_symbol` | Not available |
+| `a` | `code_action` | Not available |
+| `h` | `select_references_to_symbol_under_cursor` | Not available |
+| `'` | `last_picker` | Not available |
+| `/` | `global_search` | Godot's **Find in Files** (`script_editor/find_in_files`) |
+| `?` | `command_palette` | Godot's **Command Palette** (`editor/command_palette`) |
+| `c` | `toggle_comments` | Comment or uncomment the selected lines |
+| `C` | `toggle_block_comments` | Same as `c`: line comments |
+| `A-c` | `toggle_line_comments` | Same as `c` |
+| `p` | `paste_clipboard_after` | Paste the system clipboard after the selection |
+| `P` | `paste_clipboard_before` | Paste the system clipboard before the selection |
+| `y` | `yank_to_clipboard` | Yank the selections to the system clipboard |
+| `Y` | `yank_main_selection_to_clipboard` | Yank the primary selection to the system clipboard |
+| `R` | `replace_selections_with_clipboard` | Replace the selections with the system clipboard |
+| `w` | menu | [Window mode](#window-mode-ctrl-w) |
+
+---
+
+## Unimpaired (`[` and `]`)
+
+| Key | Command | Does |
+|-----|---------|------|
+| `]p`, `[p` | `goto_next_paragraph`, `goto_prev_paragraph` | Next or previous paragraph |
+| `]space`, `[space` | `add_newline_below`, `add_newline_above` | Add `[count]` blank lines below or above |
+| `]d`, `[d`, `]D`, `[D` | `goto_next_diag`, `goto_prev_diag`, `goto_last_diag`, `goto_first_diag` | Not available |
+| `]f`, `[f` | `goto_next_function`, `goto_prev_function` | Not available |
+| `]t`, `[t` | `goto_next_class`, `goto_prev_class` | Not available |
+| `]a`, `[a` | `goto_next_parameter`, `goto_prev_parameter` | Not available |
+| `]c`, `[c` | `goto_next_comment`, `goto_prev_comment` | Not available |
+| `]T`, `[T` | `goto_next_test`, `goto_prev_test` | Not available |
+| `]g`, `[g`, `]G`, `[G` | `goto_next_change`, `goto_prev_change`, `goto_last_change`, `goto_first_change` | Not available |
+
+---
+
+## Insert mode
+
+Godot types every key that is not bound here, with its own auto-indent,
+auto-closing brackets and completion.
+
+| Key | Command | Does |
+|-----|---------|------|
+| `esc` | `normal_mode` | Back to Normal mode (also closes the completion popup) |
+| `C-s` | `commit_undo_checkpoint` | Start a new undo step |
+| `C-x` | `completion` | Open Godot's completion popup |
+| `C-r{r}` | `insert_register` | Insert the contents of register `{r}` |
+| `C-w`, `A-backspace` | `delete_word_backward` | Delete the word before the cursor |
+| `A-d`, `A-del` | `delete_word_forward` | Delete the word after the cursor |
+| `C-u` | `kill_to_line_start` | Delete to the start of the line |
+| `C-k` | `kill_to_line_end` | Delete to the end of the line |
+| `C-h` | `delete_char_backward` | Delete the character before the cursor |
+| `C-d` | `delete_char_forward` | Delete the character after the cursor |
+| `C-j` | `insert_newline` | Insert a newline |
 
 ### The completion popup
 
-The popup works as it does with the plugin off. It opens after **Code Complete
+The popup opens and behaves as with the plugin off: after **Code Complete
 Delay** (Editor Settings > Text Editor > Completion) from the last character
-you typed, if the caret is still on that line and you are still in Insert or
-Replace mode. It never opens while you type when **Code Complete Enabled** is
-off. Esc inside the delay opens nothing. Backspace does not start the delay,
-as in Godot. `Ctrl-Space`, `Ctrl-N` and `Ctrl-P` open it at once.
+you typed, or at once with Ctrl+Space (Godot's Completion Query) or `C-x`.
+Godot's own popup keys (Enter, Tab, the arrows, Page Up and Page Down) do
+what **Editor Settings > Shortcuts** says for Completion Accept, Completion
+Replace and the `ui_*` actions. GodotHelix adds four keys:
 
-While it is visible, Godot's own popup keys do what they do in Godot, and Vim
-adds four:
+| Key | While in Insert mode |
+|-----|----------------------|
+| `C-n` | Next candidate, opening the popup if it is closed |
+| `C-p` | Previous candidate, opening the popup if it is closed |
+| `C-y` | Accept the highlighted candidate |
+| `C-e` | Close the popup and stay in Insert mode |
+| `Esc` | Close the popup and leave Insert mode, in one press |
 
-| Key | While the popup is visible |
-|-----|----------------------------|
-| `Enter`, keypad `Enter`, `Tab` | Insert the highlighted row (Godot's Completion Accept). On Godot 4.4 to 4.6.1 these are Completion Replace instead |
-| `Shift+Enter`, `Shift+Tab` | Insert the highlighted row and overwrite the rest of the word after the caret (Completion Replace). On Godot 4.4 to 4.6.1 these are Completion Accept |
-| `Up`, `Down`, `PageUp`, `PageDown` | Move the highlight |
-| `End` | Close the popup, then move to the end of the line |
-| `Ctrl-Space` | Query again |
-| `Ctrl-N`, `Ctrl-P` | Move the highlight, wrapping (Vim) |
-| `Ctrl-Y` | Insert the highlighted row (Vim) |
-| `Ctrl-E` | Close the popup, keeping what you typed and staying in Insert (Vim) |
-| `Esc` | Close the popup **and** leave Insert, in one press |
+The four are [panel bindings](#panel-key-bindings) on the `editor.completion`
+surface, so they can be removed or moved like any other. For a first `Esc`
+that only closes the popup:
 
-Godot's keys come from **Editor Settings > Shortcuts** (`ui_text_completion_accept`,
-`ui_text_completion_replace`, `ui_text_completion_query`, `ui_up`, `ui_down`,
-`ui_page_up`, `ui_page_down`, `ui_text_caret_line_end`), read on every key
-press, so a change there applies at once, with or without the plugin. To keep
-Enter a newline and accept with Tab only, remove Enter and keypad Enter from
-Completion Accept (on Godot 4.4 to 4.6.1, from Completion Replace). Add a key
-there and it accepts. Enter and Tab act on a visible popup first, and
-Ctrl+Space always does, so an Insert mapping of one of them does not fire
-then; to let it fire, remove the key from Completion Accept, Completion
-Replace or Completion Query.
+```toml
+[panel."editor.completion"]
+esc = "godotvim.completion.dismiss"
+```
 
-The four Vim keys are `panelmap` rules on `editor.completion` you can change
-([details](#panel-key-bindings-panelmap)), and a rule you write there wins over
-Godot's shortcut for that key. `Esc` is deliberately not one; if you want the
-first `Esc` to only close the popup and the second to leave Insert, that is one
-line: `panelmap editor.completion <Esc> godotvim.completion.dismiss`.
+### Sequences in Insert mode
 
-When an Insert mapping waits for its next key, such as the `j` of
-`inoremap jk <Esc>`, a popup key that continues the mapping goes to the
-mapping. Any other popup key first inserts the waiting `j`, as `timeoutlen`
-running out would, and then acts on the popup.
-
-An `Enter` or `Tab` that accepts does not expand an abbreviation. After a
-replace, `.` repeats the inserted text but not the text the replace removed
-after the caret; a macro replays both.
+A key sequence in `[keys.insert]`, such as `j = { k = "normal_mode" }`, works
+with Godot doing the typing: Godot types the `j` as usual, and if `k` follows,
+the `j` is deleted again and the command runs. If any other key follows, the
+`j` stays. There is no timeout: the next key decides.
 
 ---
 
-## Visual Block
+## Not available in Godot
 
-Visual block mode (`Ctrl-V`) supports multi-line editing:
+These keys exist in Helix's keymap but need something Godot's editor does
+not offer. They show an error in the status bar and change nothing.
 
-| Key | Action |
-|-----|--------|
-| `I` | Insert text at the beginning of each selected line |
-| `A` | Append text at the end of each selected line |
-| `c` / `s` | Change the selected block (delete + insert on each line) |
-| `r{c}` | Replace every character in the block with `{c}` |
-| `>` / `<` | Indent / outdent selected lines |
-| `d` / `x` | Delete the block |
-| `y` | Yank the block |
-| `$` | Extend selection to end of each line (ragged block) |
+| What | Keys | Message |
+|------|------|---------|
+| Syntax-tree commands | `A-p`, `A-n`, `A-a`, `A-I`, `A-e`, `A-b`, `]f` `[f`, `]t` `[t`, `]a` `[a`, `]c` `[c`, `]T` `[T` | Syntax-tree commands need tree-sitter, which Godot does not provide |
+| Jump labels | `gw` | Jump labels (gw) are not supported |
+| Change navigation | `]g` `[g` `]G` `[G` | Change navigation is not supported |
+| Window splits | `C-w` / `space w`: `v`, `s`, `f`, `F`, `o`, `H`, `J`, `K`, `L` | names the feature, "... is not available in Godot" |
+| Pickers | `space j`, `space g`, `space S`, `space d`, `space D`, `space '` | the same |
+| Language server | `space r` (rename), `space a` (code actions), `space h` and `gr` (references) | the same |
+| Files | `gf` (go to file), `gm` (last modified file) | the same |
+| Diagnostics | `]d` `[d` `]D` `[D` | the same |
 
----
-
-## Standard Ex Commands
-
-In addition to the [Godot-specific commands](#custom-commands), the following standard Vim ex-commands are supported:
-
-### Substitution and Global
-
-| Command | Description |
-|---------|-------------|
-| `:[range]s/pattern/replacement/[flags]` | Substitute within range |
-| `:[range]g/pattern/cmd` | Execute cmd on matching lines |
-| `:[range]v/pattern/cmd` | Execute cmd on non-matching lines |
-| `:&`, `:&&` | Repeat last substitute (without / with flags) |
-
-### Line Operations
-
-| Command | Description |
-|---------|-------------|
-| `:[range]d [reg]` | Delete lines (optionally into register) |
-| `:[range]y [reg]` | Yank lines (optionally into register) |
-| `:[range]m {address}` | Move lines to address |
-| `:[range]t {address}` / `:co` | Copy lines to address |
-| `:[range]j` | Join lines |
-| `:[range]sort [options]` | Sort lines |
-| `:[range]put [reg]` | Put register contents after line |
-| `:[range]retab` | Replace tabs with spaces (or vice versa) |
-| `:[range]left [indent]` | Left-align lines |
-| `:[range]right [width]` | Right-align lines |
-| `:[range]center [width]` | Center lines |
-| `:[range]norm {commands}` | Execute normal-mode commands on each line |
-| `:[range]!{cmd}` | Filter range through external command |
-
-### Information
-
-| Command | Description |
-|---------|-------------|
-| `:reg [names]` | Display register contents |
-| `:marks [args]` | List marks |
-| `:jumps` | Show jump list |
-| `:changes` | Show change list |
-| `:messages` | Show message history |
-| `:panelmap` | List every panel binding, and every vimrc line that was rejected ([details](#panel-key-bindings-panelmap)) |
-| `:panelmap {keys}` | Explain how one key resolves in the script editor |
-
-### Undo
-
-| Command | Description |
-|---------|-------------|
-| `:earlier {N}` / `:earlier {time}` | Travel backward in undo tree (count, time, or save-based) |
-| `:later {N}` / `:later {time}` | Travel forward in undo tree |
-| `:undolist` | Show undo history |
-
-### Buffers and Tabs
-
-| Command | Description |
-|---------|-------------|
-| `:w` / `:write` | Save the current file. `:w {path}` writes elsewhere, subject to File Access Scope. |
-| `:q` / `:quit` | Close the current tab. Refuses on unsaved changes. `:q!` discards them, loading the file's text from disk; it refuses in a built-in script, and in a shader, a text file or a script with no file that has unsaved changes. |
-| `:wq` / `:x` | Save the current file, then close the tab. |
-| `:e {path}` / `:edit` | Open a file. `:e!` on the file already open reloads it from disk, discarding changes. |
-| `:qa` / `:qall` | Close the current tab. It runs the same handler as `:q` and does not close every tab. |
-| `:bn` / `:bnext` | Next buffer |
-| `:bp` / `:bprev` | Previous buffer |
-| `:b {number}` | Switch to buffer by number |
-| `:bf` / `:bfirst` | First buffer |
-| `:bl` / `:blast` | Last buffer |
-| `:ls` / `:buffers` | List open buffers |
-| `:tabnew {path}` | Open file in new tab |
-| `:tabn` / `:tabnext` | Next tab |
-| `:tabp` / `:tabprev` | Previous tab |
-| `:tabc` / `:tabclose` | Close tab |
-
-GodotVim also runs in the Shader Editor and in any other `CodeEdit`, but
-`:w`, `:wq`, `:x`, `ZZ`, `:wqa` and `:save` save only the script editor's
-current script. Typed anywhere else they stop with `E382: Cannot write` and
-change no file; save a shader with the Shader Editor's own Save. `:w {path}`
-with a filesystem path (not `res://` or `user://`) still writes that editor's
-text there. `:q` and `:e` look at the editor you typed them in: `:q` checks
-its own unsaved changes and closes its tab, and `:e! {file}` typed in a
-shader opens that file instead of loading it into the shader.
-
-### Configuration and Misc
-
-| Command | Description |
-|---------|-------------|
-| `:set {option}[={value}]` | Set a Vim option |
-| `:setlocal {option}[={value}]` | Set an option for the current script only (see [Filetype Plugins](#filetype-plugins)) |
-| `:echo {expr}` | Echo expression |
-| `:!{cmd}` | Execute shell command (when enabled) |
-| `:actionlist [filter]` | List available Godot editor actions |
-| `:mkvimrc` | Write a starter `res://.godot-vimrc`: header, `let mapleader`, `set timeoutlen`, and all 20 presets commented out. Refuses if the file exists; `:mkvimrc!` overwrites. |
-| `:source` | Re-read the active `.godot-vimrc` from disk. There is no file watcher, so this is how a hand edit takes effect. Save the file first if it is open in the script editor. `:source $MYVIMRC` does the same. |
-| `:source {file}` | Source another file on top of your config, as in Vim. `~` is your home folder and `%` the current script (a text file such as a `.json` has no script and gives `E499`). The file follows **File Access Scope** like `:e`, and a project file (under `res://` or inside the project folder) follows **Security > Project Vimrc** like `res://.godot-vimrc`. `panelmap` lines are read only from the active config, and the status bar says how many were ignored. `:source! {file}` and a bare `:[range]source` give `E319`; `:source!` with no file gives `E471`, and a range together with a file gives `E481: No range allowed`. |
+`A-o` and `A-i` (expand and shrink selection) do work, by bracket and quote
+pairs instead of the syntax tree.
 
 ---
 
-## Undo Tree
+## Registers and macros
 
-Undo, redo, and time-based navigation.
+Choose a register with `"` before a command: `"ay`, `"ap`, `"aQ`.
 
-| Key / Command | Action |
-|---------------|--------|
-| `u` | Undo |
-| `Ctrl-R` | Redo |
-| `g-` | Move to the previous state in the undo tree; `{count}g-` for N steps |
-| `g+` | Move to the next state in the undo tree; `{count}g+` for N steps |
-| `:earlier {N}` | Go back N changes |
-| `:earlier {N}s` / `{N}m` / `{N}h` | Go back by time (seconds, minutes, hours) |
-| `:earlier {N}f` | Go back N file saves |
-| `:later {N}` | Go forward N changes |
-| `:later {N}s` / `{N}m` / `{N}h` | Go forward by time |
-| `:later {N}f` | Go forward N file saves |
-| `:undolist` | Display undo history |
-| `:undotree` | Draw the undo tree |
+| Register | Holds |
+|----------|-------|
+| `"` | The default for `y`, `d`, `c`, `p`, `P` and `R` |
+| `/` | The last search pattern; `n` and `N` read it |
+| `_` | The black hole: writing discards, reading is empty |
+| `+`, `*` | The system clipboard |
+| `#` | Read-only: the selection numbers, `1`, `2`, ... |
+| `.` | Read-only: the selected text |
+| `@` | The default macro register |
+| any other character | A register of your own |
 
----
+Yanking several selections stores one value per selection, and pasting with
+the same number of selections puts each value back in its own place.
 
-## Fold Commands
+`space y`, `space Y`, `space p`, `space P` and `space R` use the system
+clipboard (`+`) without a `"`.
 
-| Key | Action |
-|-----|--------|
-| `zo` | Open fold under cursor |
-| `zc` | Close fold under cursor |
-| `za` | Toggle fold under cursor |
-| `zM` | Close all folds in buffer |
-| `zR` | Open all folds in buffer |
+**Macros.** `Q` starts recording into `@` (or into `"{r}Q`'s register), and the
+status bar shows `recording @q` meanwhile; `Q` again stops. `q` replays `@`,
+`"{r}q` replays another, and a count repeats it. Macros are kept apart from
+the text registers, so `"ay` does not overwrite a macro recorded with `"aQ`.
+Recording keeps the keys you pressed, so text Godot typed in Insert mode is
+replayed from those keys.
 
 ---
 
-## Vim Options (`:set`)
+## Search and prompts
 
-The following Vim options are supported via `:set`, `:setlocal`, and `.godot-vimrc`. `:set` changes the global value and the current script's own value; `:setlocal` changes only the current script's, which it keeps when you switch scripts and come back. In a `.godot-vimrc`, which no script is open for, `:setlocal` acts like `:set`.
+`/` and `?` open the `search:` and `rsearch:` prompts. The pattern is a regular
+expression in the syntax of Rust's
+[`regex`](https://docs.rs/regex/latest/regex/#syntax) crate (much like
+Helix's), and the search is **smart-case**, always: an all-lowercase pattern
+ignores case, a pattern with an upper-case letter does not. While you type,
+the primary selection moves to the first match. Enter keeps it and stores the
+pattern in `/` (or in the register chosen with `"`); a search wraps around the
+end of the file and says so.
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `ignorecase` / `ic` | `bool` | `false` | Case-insensitive search |
-| `smartcase` / `scs` | `bool` | `false` | Override `ignorecase` when pattern has uppercase |
-| `wrapscan` / `ws` | `bool` | `true` | Searches wrap around end of file |
-| `hlsearch` / `hls` | `bool` | `true` | Highlight all search matches |
-| `incsearch` / `is` | `bool` | `true` | Incremental search |
-| `expandtab` / `et` | `bool` | (from Godot) | Use spaces instead of tabs |
-| `tabstop` / `ts` | `int` | (from Godot) | Number of spaces a tab counts for |
-| `shiftwidth` / `sw` | `int` | (from Godot) | Number of spaces for indent |
-| `scrolloff` / `so` | `int` | `5` | Minimum lines above/below cursor |
-| `textwidth` / `tw` | `int` | `0` | Width at which typing in Insert mode breaks lines, when `formatoptions` allows it (`t` for text, `c` for comments). The break happens when you type a non-blank character past this display column (a tab counts as `tabstop` columns, a wide character as 2), at the last blank before the cursor. `0` never breaks while typing; `gq` then formats at 79. Seeded from the **Textwidth** setting; changing that setting later wins over an earlier `:set tw` or `:setlocal tw` in every script, and unrelated Editor Settings changes leave it alone. A script's filetype plugin decides what may wrap: in GDScript only comments do, see [Filetype Plugins](#filetype-plugins). `wrapmargin` is not supported. |
-| `formatoptions` / `fo` | `string` | `tcqj` | Vim's flags for automatic formatting. `t` wraps text and `c` wraps comments (inserting the comment leader) at `textwidth`, `q` lets `gq` format comments, `l` leaves lines that were already long when the insert started. Also acted on: `w`, `2`, `v`, `b`, `1`, `p`; `M` and `B` by `gq` only. Accepted but without effect yet: `r`, `o`, `/`, `a`, `n`, `m`, `]`, `j`. An unknown letter is refused with `E539`. Takes `+=`, `-=` and `^=`, one flag at a time: `:set fo-=t`. Set per script by the filetype plugins. |
-| `comments` / `com` | `string` | `s1:/*,mb:*,ex:*/,://,b:#,:%,:XCOMM,n:>,fb:-` | Vim's comment leaders, used by `c` and `q` in `formatoptions` and by `gq`. Same syntax as Vim (`b:#`, `s1:/*,mb:*,ex:*/`). Takes `+=`, `-=` and `^=` on whole items. Set per script by the filetype plugins. |
-| `commentstring` / `cms` | `string` | `// %s` | Comment template. Set per script from Godot's comment delimiters (`# %s` in GDScript, `// %s` in shaders and C#) and by the filetype plugins, so a vimrc `set commentstring` reaches only scripts with neither; `:setlocal commentstring` overrides it in one script. |
-| `timeoutlen` / `tm` | `int` | `1000` | Mapping timeout in milliseconds |
-| `number` / `nu` | `bool` | `false` | Show line numbers. Engine-only: nothing in GodotVim reads it, and the gutter is driven by the **Line Numbers** setting. |
-| `relativenumber` / `rnu` | `bool` | `false` | Show relative line numbers. Engine-only: nothing in GodotVim reads it, and the gutter is driven by the **Line Numbers** setting. |
-| `inccommand` / `icm` | `string` | `nosplit` | Highlight substitute match regions as you type |
-| `clipboard` | `string` | `""` | Clipboard integration |
-| `iskeyword` / `isk` | `string` | (default) | Characters considered part of a word |
-| `whichwrap` / `ww` | `string` | `b,s` | Keys that wrap across lines |
-| `virtualedit` / `ve` | `string` | `""` | Allow cursor beyond end of line |
-| `selection` / `sel` | `string` | `inclusive` | Visual selection behavior |
+The other prompts: `s` (`select:`), `S` (`split:`), `K` (`keep:`), `A-K`
+(`remove:`), and the shell prompts `|` (`pipe:`), `A-|` (`pipe-to:`), `!`
+(`insert-output:`), `A-!` (`append-output:`) and `$` (`keep-pipe:`).
+
+Keys in a prompt:
+
+| Key | Does |
+|-----|------|
+| `Enter` | Run it |
+| `Esc`, `C-c` | Cancel and restore the selection |
+| `Backspace`, `C-h` | Delete a character; on an empty prompt, cancel |
+| `Del`, `C-d` | Delete the character under the cursor |
+| `left`, `C-b` / `right`, `C-f` | Move a character |
+| `home`, `C-a` / `end`, `C-e` | Go to the start / end |
+| `C-left`, `A-b` / `C-right`, `A-f` | Move a word |
+| `C-w`, `A-backspace`, `C-backspace` | Delete the word before the cursor |
+| `A-d`, `A-del`, `C-del` | Delete the word after the cursor |
+| `C-u` / `C-k` | Delete to the start / end |
+| `C-r{r}` | Insert register `{r}` |
+| `C-s` | Insert the word under the cursor |
+| `up`, `C-p` / `down`, `C-n` | Older / newer history; `:` has its own history, the other prompts share one |
 
 ---
 
-## Filetype Plugins
+## `:` commands
 
-Vim gives each language its own formatting through filetype plugins: when a
-buffer gets its filetype, a plugin runs a few `:setlocal` lines. GodotVim
-does the same each time a script editor tab first gets the Vim cursor.
+`:` opens the command prompt. A command's arguments are separated by spaces.
 
-### Detection
+### Editing
 
-The filetype comes from what Godot says about the editor, in this order:
+| Command | Does |
+|---------|------|
+| `:{N}` | Go to line `{N}` |
+| `:goto {N}`, `:g {N}` | Go to line `{N}` |
+| `:sort` | Sort: with one selection, its lines; with several, the selections' contents among themselves |
+| `:rsort` | The same, in reverse |
+| `:undo`, `:u` | Undo |
+| `:redo`, `:r` | Redo |
+| `:echo {text}` | Show `{text}` in the status bar |
+| `:yank-join [sep]` | Yank the selections joined with `[sep]` (a newline by default) into the chosen register (`"` by default) |
+| `:clipboard-yank` | Yank the selections to the system clipboard |
+| `:clipboard-yank-join [sep]` | Yank the selections, joined with `[sep]`, to the system clipboard |
+| `:clipboard-paste-after` | Paste the system clipboard after the selections |
+| `:clipboard-paste-before` | Paste the system clipboard before the selections |
+| `:clipboard-paste-replace` | Replace the selections with the system clipboard |
 
-1. The script's class, for script tabs: `GDScript` (files and built-in
-   scripts in a scene) is `gdscript`, `CSharpScript` is `cs`.
-2. The syntax highlighter Godot picked for the file, which you can change
-   from the script editor's **Syntax Highlighter** menu: GDScript,
-   GDShader (`gdshader`), JSON (`json`), Markdown (`markdown`) and
-   ConfigFile (`cfg`). Godot gives **Plain Text** to every text file it has
-   no highlighter for, so for Plain Text the file's extension decides, read
-   from the script list: `.txt` is `text`, `.yml` and `.yaml` are `yaml`,
-   `.xml` is `xml`, `.toml` is `toml` (and `.json`, `.md` and `.cfg` keep
-   their own filetype if you switched them to Plain Text). Any other
-   extension, such as `.log`, has no filetype, as in Vim. So does a file
-   whose entry the script list does not show: one hidden by the script
-   list's filter when its tab first gets the cursor, or a new file not yet
-   saved. Once a tab's path has been read, a later visit that cannot read
-   it (because the filter now hides the file) keeps the filetype from the
-   earlier path, so the plugin and your `:setlocal` changes stay.
-3. The comment delimiters: `#` means `gdscript`. Anything else gives no
-   filetype, and no plugin runs.
+The `primary-clipboard-*` forms of the last five are aliases of the
+`clipboard-*` ones: Godot has one clipboard.
 
-The detected name is also what filetype-specific mappings match.
+### Files and tabs
 
-### What each plugin sets
+| Command | Does |
+|---------|------|
+| `:w`, `:write` | Save the current script |
+| `:w {path}` | Write the text to `{path}`; outside `res://` and `user://` only when **File Access Scope** is `Unrestricted` |
+| `:w!` | Save; with a path outside the project, also write through a symlink |
+| `:wa`, `:write-all` | Save all scenes and scripts (Godot's save all) |
+| `:q`, `:quit` | Close the script tab; refused while it has unsaved changes |
+| `:q!` | Close it and discard its unsaved changes |
+| `:wq`, `:x`, `:write-quit` | Save and close the tab (`!` forces) |
+| `:qa`, `:quit-all` | Currently the same as `:q` (`!` forces) |
+| `:wqa`, `:xa`, `:write-quit-all` | Currently the same as `:wq` |
+| `:o {path}`, `:open`, `:e`, `:edit` | Open `{path}` in the script editor; `!` opens it even if the current tab has unsaved changes, and on the current file reloads it from disk |
+| `:bc`, `:bclose`, `:buffer-close` | Close the script tab, as `:q` (`!` forces) |
+| `:bn`, `:bnext`, `:buffer-next` | Next script tab |
+| `:bp`, `:bprev`, `:buffer-previous` | Previous script tab |
 
-Every line is transcribed from Vim 9.1's runtime ftplugin of the same name,
-limited to the options GodotVim formats with. No plugin turns on `r` or `o`.
-Indent is not touched: it always follows the script editor.
+`:w`, `:wq` and `:x` save only the script editor's current script. Typed in
+another editor GodotHelix attaches to, such as the Shader Editor, they stop
+with `E382` and write nothing; save a shader with the Shader Editor's own
+Save. `:q!` puts the file's text from disk back into the script before
+closing, so reopening it does not show the discarded text; in a built-in
+script, a shader or a script with no file yet it refuses instead.
 
-| Filetype | Lines | Source |
-|----------|-------|--------|
-| `gdscript` | `setlocal commentstring=#\ %s comments=b:##,b:# formatoptions-=t formatoptions+=cql` | `gdscript.vim` for `commentstring`; `comments` and `formatoptions` deviate, see below |
-| `gdshader` | `setlocal comments=sO:*\ -,mO:*\ \ ,exO:*/,s1:/*,mb:*,ex:*/,:// commentstring=//\ %s formatoptions-=t formatoptions+=cql` | `gdshader.vim`; `formatoptions` as in `c.vim` without `r` and `o` |
-| `json` | `setlocal formatoptions-=t comments= commentstring=` | `json.vim` |
-| `markdown` | `setlocal comments=fb:*,fb:-,fb:+,n:> commentstring=<!--\ %s\ --> formatoptions+=tcqln formatoptions-=r formatoptions-=o` | `markdown.vim` (`n` has no effect yet) |
-| `text` | `setlocal comments=fb:-,fb:*,n:> commentstring=` | `text.vim` |
-| `cs` | `setlocal formatoptions-=t formatoptions+=cql comments=sO:*\ -,mO:*\ \ ,exO:*/,s1:/*,mb:*,ex:*/,:///,:// commentstring=//\ %s` | `cs.vim` without `r` and `o` |
-| `cfg` | `setlocal commentstring=#\ %s formatoptions-=t formatoptions+=cql` | `cfg.vim` without `r` and `o` |
-| `yaml` | `setlocal comments=:# commentstring=#\ %s formatoptions-=t formatoptions+=cql` | `yaml.vim` without `r`, `o` and `expandtab` |
-| `xml` | `setlocal commentstring=<!--\ %s\ --> comments=s:<!--,e:--> formatoptions-=t formatoptions+=cql` | `xml.vim` without `r` and `o` |
-| `toml` | `setlocal commentstring=#\ %s comments=:#` | `toml.vim` |
-| anything else | nothing | |
+### Shell
 
-With the default `textwidth=0` none of this wraps anything. Set a width (the
-**Textwidth** setting, or `:set tw=100`) and:
+| Command | Does |
+|---------|------|
+| `:sh {cmd}`, `:run-shell-command {cmd}` | Run `{cmd}` with `/bin/sh -c` (`cmd.exe /c` on Windows) |
 
-- **GDScript, shader and C# code never wraps; comments do.** A `#`, `##`,
-  `//` or `///` comment line breaks at the last blank before the width,
-  and the new line starts with the same indent and leader, so the script
-  still parses. A trailing comment after code (`x = 1  # note`) counts as
-  code.
-- **JSON, `.cfg`, YAML and XML values never wrap**; `#` comments in
-  `.cfg` and YAML files do. A break inside a quoted `.cfg` value would
-  make it a multi-line string, and one inside a YAML value breaks the file.
-- **Markdown and `.txt` files wrap as prose**, as in Vim. So do TOML
-  files, whose `toml.vim` keeps `t`: `:setlocal fo-=t` stops it in one
-  file. A file with no filetype (`.log`, or anything detection cannot
-  place) keeps the global `formatoptions`, which has `t`, as in Vim.
+Only when **Shell Execution** is `Enabled`. The first line of the output shows
+in the status bar and all of it in Output; use `!` or `|` to bring output into
+the buffer.
 
-**GDScript deviates from Vim on purpose.** Vim's `gdscript.vim`, like
-`python.vim`, leaves `formatoptions` alone, so `t` wraps code as you type.
-In GDScript a newline ends the statement, so a break outside brackets is a
-parse error or silently changes what the line means. GodotVim drops `t` and
-adds `c`, `q` and `l`, as `c.vim` does for C. `comments` is `b:##,b:#`
-rather than Python's `b:#,fb:-`: `##` doc comments continue with `##`, and
-without `fb:-` a code line that starts with `- ` (a continued expression)
-is not mistaken for a list item and wrapped. A `# ` line inside a
-multi-line string still counts as a comment.
+### Configuration
 
-### Changing it
+| Command | Does |
+|---------|------|
+| `:config-new` | Write the example config to `user://godot-helix.toml`; `:config-new!` overwrites an existing one |
+| `:config-open` | Open `user://godot-helix.toml` |
+| `:config-reload` | Read the active config again and apply it |
+| `:panelmap` | Print every panel binding, and every rejected `[panel]` entry, to Output |
+| `:panelmap {keys}` | Print how `{keys}` resolves in the script editor |
 
-- `:setlocal fo+=t` lets code wrap in the current script, the Vim way. It
-  can break GDScript.
-- `:set fo-=t` or `:set comments^=b:##` work as in Vim. At startup a
-  `.godot-vimrc` sets the global value, which the plugins then adjust per
-  script, as `setlocal` in an ftplugin overrides your vimrc in Vim.
-  Sourcing the vimrc again (`:source`, or saving key mappings) also writes
-  its options into the current script, as Vim's `:source` does, and the
-  plugin does not run again for it: a vimrc `set fo+=t` sourced then lets
-  code wrap in that script until `:setlocal fo-=t`.
-- A plugin runs once per script. A `:setlocal` you make afterwards stays
-  when you switch scripts and come back. If the script's filetype changes
-  (you pick another syntax highlighter), the old plugin is undone first,
-  each option it set going back to the global value, like Vim's
-  `setlocal fo<`.
-- **Turning plugins off:** the **Filetype Plugin** setting, or
-  `filetype plugin off` in a `.godot-vimrc` (`filetype plugin on` turns
-  them back on; `filetype off` stops detection altogether). Whichever you
-  changed last wins; turning the setting on also turns detection back on,
-  as `filetype plugin on` does. The current script follows at once and
-  other scripts the next time you switch to them, their plugin undone. The
-  `commentstring` from Godot's delimiters is set either way.
+`:config-open` always opens the user file, even when the active config is the
+project's `res://.godot-helix.toml` or the one named by Config File Path.
+
+Every other command goes to the [Godot commands](#godot-commands). An unknown
+command shows `no such command: {name}`.
+
+---
+
+## Godot commands
+
+| Command | Alias | Does |
+|---------|-------|------|
+| `:run` | `:play` | Run the main scene (F5) |
+| `:runcurrent` | `:playcurrent` | Run the current scene (F6) |
+| `:stop` | | Stop the running scene |
+| `:save` | | Save the current script |
+| `:saveall` | | Save all scenes |
+| `:savescene` | | Save the current scene |
+| `:zen` | | Turn on distraction-free mode |
+| `:unzen` | | Turn off distraction-free mode |
+| `:GodotBreakpoint` | | Toggle a breakpoint on the cursor's line |
+| `:GodotContinue` | `:cont` | Debugger: continue |
+| `:GodotNext` | `:next` | Debugger: step over |
+| `:GodotStepIn` | `:stepin` | Debugger: step into |
+| `:GodotStepOut` | `:stepout` | Godot's debugger has no step out, so this continues and says so |
+| `:GodotPause` | `:pause` | Debugger: pause |
+| `:Scene` | | Focus the Scene dock |
+| `:FileSystem` | | Focus the FileSystem dock |
+| `:Inspector` | | Focus the Inspector |
+| `:Output` | | Focus the Output panel |
+| `:Script` | | Switch to the Script editor |
+
+These take no arguments. To put one on a key, map it in `config.toml`:
+
+```toml
+[keys.normal]
+F5 = ":run"
+space = { e = ":FileSystem" }
+```
+
+---
+
+## config.toml
+
+GodotHelix reads one config file in
+[Helix's remapping format](https://docs.helix-editor.com/remapping.html), plus
+`[panel]` tables for Godot's docks and panels. With no file the defaults on
+this page apply.
+
+### Where it is read from
+
+Exactly one file is read, the first that applies:
+
+1. The file named by **Editor Settings > Plugins > GodotVim > Mapping > Config
+   File Path**, if that is set.
+2. `res://.godot-helix.toml`, in the project root, committed with the
+   project. **Security > Project Vimrc** decides how much of it loads; see
+   [Security](#security).
+3. `user://godot-helix.toml`, in the project's user data folder, outside the
+   project tree.
+
+They do not layer: if `res://.godot-helix.toml` exists, the user file is not
+read.
+
+The file is read when the plugin starts and by `:config-reload`. Nothing
+watches it, so after editing it, save it and run `:config-reload`.
+`:config-new` writes an annotated example to `user://godot-helix.toml`; the
+same example ships as `addons/godot_helix/.godot-helix.toml.example`.
+
+A problem in the file costs only that entry. Each problem is printed to
+Output as `GodotHelix config {path}: {problem}`, and the status bar shows the
+first one and how many more there are.
+
+### Keys
+
+```toml
+[keys.normal]
+"C-s" = ":w"                                        # a `:` command line
+"A-x" = ["extend_line_below", "delete_selection"]   # commands run in order
+g = { q = ":wq" }                                   # add to the `g` menu
+space = { e = ":FileSystem", r = ":run" }           # add to space mode
+"C-c" = "no_op"                                     # turn a key off
+
+[keys.select]
+"C-c" = "toggle_comments"
+
+[keys.insert]
+j = { k = "normal_mode" }                           # `jk` leaves Insert mode
+```
+
+- The tables are `[keys.normal]`, `[keys.select]` and `[keys.insert]`.
+- A value is a command name, a `:` command line (`":w"`, `":run"`,
+  `":sort"`), a list of command names run in order, or a table, which makes
+  the key a menu of its own keys.
+- Entries merge into the defaults key by key, and menus merge too:
+  `g = { q = ":wq" }` adds `gq` and keeps the rest of `g`. A key path can also
+  be written with spaces: `"g q" = ":wq"`.
+- Command names are the ones in the tables above. A few more exist without
+  a default key: `goto_line_end_newline`, `insert_tab`, `no_op` and the
+  `extend_*` commands listed under [Select mode](#select-mode). The full list
+  is `COMMANDS` in `src/helix/keymap.rs`.
+- A config's `[keys.normal]` is not copied into Select mode, as in Helix;
+  bind the key in `[keys.select]` too if you want it there.
+- `C-h`, `C-j`, `C-k` and `C-l` move focus between panels in Normal and
+  Select mode. Binding one of them in `[keys.normal]` or `[keys.select]` takes
+  it back for the editor; the panel binding then applies only outside the
+  script editor.
+
+### Panels
+
+```toml
+[panel."dock.filesystem"]
+n = "godotvim.fs.create"
+a = false
+"C-r" = { action = "godotvim.fs.rename", flags = ["norepeat"] }
+
+[panel.dock]
+"C-d" = { action = "godotvim.item.next", params = { count = 10 } }
+```
+
+One table per [surface](#surfaces-and-why-deeper-wins); quote surface names
+that contain a dot. The key is a key name, or several separated by spaces for
+a sequence (`"d d"`). The value is an action id, `"native"`, a table with
+`action` and optional `flags` and `params`, or `false` to remove a shipped
+binding. See [Panel key bindings](#panel-key-bindings).
+
+---
+
+## Panel key bindings
+
+Everything GodotHelix does **outside** the script editor is a table of
+bindings you can read, change and remove: moving focus between panels
+(`C-h/j/k/l`), navigating docks with `h/j/k/l`, the FileSystem file
+operations (`a`/`d`/`r`/`y`/`R`), the debugger keys (`J`/`K`/`G`/`y`), and
+the four completion popup keys (`C-n`/`C-p`/`C-y`/`C-e`; Enter, Tab and the
+arrows are Godot's own popup keys, see
+[The completion popup](#the-completion-popup)).
+
+Those 26 bindings are not hardcoded. Internally each is a `panelmap` line:
+
+```
+panelmap   [<flag> ...] <surface> <lhs> <target> [key=value ...]
+panelunmap <surface> <lhs>
+```
+
+The plugin writes these lines for its defaults, and every `[panel]` entry in
+your `config.toml` becomes one:
+
+| `config.toml` entry | Becomes |
+|---------------------|---------|
+| `[panel.dock]` `n = "godotvim.item.next"` | `panelmap dock n godotvim.item.next` |
+| `[panel.dock]` `j = false` | `panelunmap dock j` |
+| `[panel.dock]` `"C-r" = { action = "godotvim.fs.rename", flags = ["physical", "norepeat"] }` | `panelmap <physical> <norepeat> dock <C-r> godotvim.fs.rename` |
+| `[panel.dock]` `"C-d" = { action = "godotvim.item.next", params = { count = 10 } }` | `panelmap dock <C-d> godotvim.item.next count=10` |
+| `[panel."dock.filesystem"]` `"d d" = "godotvim.fs.delete"` | `panelmap dock.filesystem dd godotvim.fs.delete` |
+| `[panel."dock.filesystem"]` `"C-h" = "native"` | `panelmap dock.filesystem <C-h> native` |
+
+`:panelmap` prints bindings in the line form, which is also how rejections
+name them.
+
+With no `[panel]` tables, the shipped keyset is exactly what you get.
+
+### Seeing what you have
+
+| Command | What it prints |
+|---------|----------------|
+| `:panelmap` | Every live binding, grouped by surface, and every `[panel]` entry of your config that was **rejected**, with the reason |
+| `:panelmap {keys}` | One key, resolved against the script editor in Normal mode, where you typed it: the focus chain that was sampled, the surface stack, which rule won and on which surface, which gate stopped it if none did, and whether the key is consumed. `{keys}` is written as in the line form: `<C-h>`, `j` |
+
+Both print to the **Output** panel, not the status bar, since a resolution
+trace is a dozen lines.
+
+The `:` prompt belongs to the script editor, so you cannot type `:` in a
+dock, and `:panelmap {keys}` answers for the script editor in Normal mode.
+Because the completion popup cannot be open at that moment, the report also
+prints a clearly labelled **counterfactual** section showing how the key
+would resolve in Insert mode with the popup open, and names the Godot
+shortcuts that decide a key no rule there claims. To check a key in a dock, a
+panel, the Inspector or a viewport, run bare `:panelmap` and look the key up
+under that place's surface. With the script editor floating in its own
+window, the report samples the main window's focus instead. And it answers
+for the key **as written**: a real keystroke on a non-QWERTY layout also
+carries a US-QWERTY position that a written key cannot reconstruct, so a
+`physical` rule may be reachable in practice without appearing in the trace.
+
+A rejected entry costs that entry and nothing else. Rejections are numbered
+by the entry's position among the file's `[panel]` entries, as
+`{path}:{N}: {reason}`. They are also logged as warnings when **Log Level** is
+`Warn` or above.
+
+### Rebinding is remove + add
+
+There is one binding per (surface, key). **Adding a key never removes the old
+one**, so to move a binding, remove the old key and add the new one:
+
+```toml
+# Dock navigation on Colemak's home row instead of j/k.
+[panel.dock]
+j = false
+k = false
+n = { action = "godotvim.item.next", flags = ["physical"] }
+e = { action = "godotvim.item.prev", flags = ["physical"] }
+```
+
+Without the two `false` entries, `j` and `k` would keep working alongside `n`
+and `e`.
+
+`false` and `"native"` are not the same thing. `false` removes the rule and
+lets the search continue to the parent surface; `"native"` is a rule that ends
+the search and gives the keystroke to Godot:
+
+```toml
+[panel."dock.filesystem"]
+d = false          # d in the FileSystem dock no longer deletes
+"C-h" = "native"   # Ctrl+H goes to Godot here instead of moving focus
+```
+
+### Surfaces, and why deeper wins
+
+A **surface** is a named place in the editor UI. Surfaces form a tree, and a
+keystroke is resolved by walking from the surface that has focus **up to the
+root**, taking the first rule that matches.
+
+| Surface | Parent | What has focus there |
+|---------|--------|----------------------|
+| `panel` | (root) | The root of everything below. Reached by the upward walk and never claimed directly; this is where cross-panel keys belong. |
+| `dock` | `panel` | Any focusable `Tree`, `ItemList` or `RichTextLabel`: Scene tree, Output log, built-in docs. |
+| `dock.filesystem` | `dock` | The FileSystem dock's tree or file list. |
+| `dock.debugger` | `dock` | The Debugger panel's Stack Frames and Breakpoints trees. |
+| `searchbox` | `panel` | A dock's filter `LineEdit`, beside a list, tree or log, whose Enter Godot gives no job of its own. Usually the box `/` jumps to. |
+| `prompt` | `panel` | GodotHelix's own FileSystem create and rename prompt. |
+| `editor.nav` | `panel` | The attached script editor in Normal or Select mode. |
+| `editor.insert` | (root) | The attached script editor in Insert mode or with a prompt open. **Takes no bindings.** |
+| `editor.completion` | (root) | An **overlay**: the script editor in Insert mode, joined per keystroke rather than by focus. Grants the `POPUP` capability while the completion popup is visible. |
+| `foreign` | (root) | Somebody else's text input: a Project Settings field, an addon's editor, or a field beside a list whose Enter Godot handles (the Find and Replace bar, the docs page's Find bar, the FileSystem path field). **Takes no bindings.** |
+| `unknown` | `panel` | A focused control none of the above claimed, such as the Inspector's sliders and buttons, or no focus owner at all. |
+
+Because `dock.filesystem` is deeper than `dock`, one key can mean two things:
+
+```toml
+[panel.dock]
+r = "godotvim.item.prev"
+
+[panel."dock.filesystem"]
+r = { action = "godotvim.fs.rename", flags = ["physical"] }
+```
+
+Four surfaces stop the walk, in two ways:
+
+- `editor.insert` and `foreign` are **barriers**. Nothing is looked up there
+  and no ancestor is consulted, which is why `C-h` still deletes a character
+  in a Project Settings field and in Insert mode. Any binding on them is
+  rejected.
+- `searchbox` and `prompt` are **sealed**: bare keys stop there and reach the
+  control's own input, so you can type in a filter box, while keys carrying
+  Ctrl, Alt or Meta keep walking up to `panel`, which is how `C-h/j/k/l`
+  still leave them.
+
+Only the key **as typed** takes part in that walk. The US-QWERTY positional
+fallback (the `physical` flag) is offered to every surface only after the
+typed key has been offered to all of them.
+
+### Targets
+
+| Value | Meaning |
+|-------|---------|
+| `"godotvim.*"` | A registered action id, see [Actions](#actions). A typo is rejected at load, never a silently dead key. |
+| `"native"` | Give this keystroke back to Godot at this surface and stop walking. |
+| `false` | Remove the binding for this key on this surface. |
+
+There is no shell form and no `:` command form, which is what makes `[panel]`
+tables safe to read from a committed project config.
+
+### Flags
+
+`flags` is a list of names, each at most once.
+
+| Flag | Effect | On `editor.completion` |
+|------|--------|------------------------|
+| `physical` | Also match the key's **US-QWERTY physical position**, when that differs from what was typed. | Inert: the surface refuses the positional probe |
+| `void` | Consume the keystroke whether or not the action succeeded, and stop the walk. Without it, a declining action lets the key fall through. | Live |
+| `norepeat` | Ignore auto-repeat while the key is held. | Live |
+| `shift` | Also match the key with Shift held. Only meaningful for named keys (`ret`, `esc`, `up`...); `R` is already the shifted `r`. | Live |
+| `nowait` | Fire at once even if the key also starts a longer sequence, instead of waiting **Timeout Length** for the rest. | Inert: sequences are refused there |
+
+**Why the shipped defaults carry the flags they do:**
+
+- The four `panel` chords are `physical`, `void` and `norepeat`.
+  - Without `physical`, `C-h/j/k/l` stop working on non-QWERTY layouts: on
+    Dvorak, Colemak or AZERTY the key in the QWERTY `j` position does not
+    report `j`.
+  - Without `void`, the chords leak to Godot at the edges of your layout:
+    `godotvim.focus.left` declines when there is no panel to the left, and the
+    key would reach Godot.
+  - Without `norepeat`, holding `C-j` queues about twenty focus changes a
+    second.
+- The `dock` and `dock.filesystem` navigation and file keys are `physical`
+  for the same layout reason. `ret` and `esc` on `dock` are not: named keys
+  have no layout ambiguity.
+- The two `searchbox` rules are `shift`, so Shift+Enter and Shift+Esc leave
+  the filter box like the unshifted keys.
+
+If you rebind one of these, carry the flags across; `:panelmap` prints every
+rule with its flags.
+
+### Parameters
+
+`params` is a table of at most **4** entries, and values are **integers
+only**. They are honoured on every surface.
+
+| Parameter | Range | Meaning |
+|-----------|-------|---------|
+| `count` | `1` to `100` | Repeat the action this many times per keystroke |
+| `replace` | `0` or `1` (default `0`) | On `godotvim.completion.confirm`: with `1`, also overwrite the rest of the word after the cursor, like Godot's Completion Replace |
+
+```toml
+# Bigger steps in any dock.
+[panel.dock]
+"C-d" = { action = "godotvim.item.next", params = { count = 10 } }
+"C-u" = { action = "godotvim.item.prev", params = { count = 10 } }
+```
+
+An out-of-range `count` is rejected at load rather than clamped.
+
+### Actions
+
+29 actions. **Needs** is what the focused control must be able to do. If it
+cannot, the rule is skipped and the keystroke keeps walking up.
+
+| Action id | Default binding | Does | Needs |
+|-----------|-----------------|------|-------|
+| `godotvim.item.next` | `j` on `dock` | Move to the next item | a vertical cursor |
+| `godotvim.item.prev` | `k` on `dock` | Move to the previous item | a vertical cursor |
+| `godotvim.item.collapse` | `h` on `dock` | Collapse the current item | a hierarchy (`Tree`) |
+| `godotvim.item.expand` | `l` on `dock` | Expand the current item | a hierarchy (`Tree`) |
+| `godotvim.item.activate` | `ret` on `dock` | Open or activate the current item | activation (`Tree`, `ItemList`) |
+| `godotvim.dock.search` | `/` on `dock` | Focus the dock's filter box | |
+| `godotvim.focus.editor` | `esc` on `dock` | Return focus to the script editor | |
+| `godotvim.focus.left` | `C-h` on `panel` | Move focus to the panel on the left | |
+| `godotvim.focus.right` | `C-l` on `panel` | Move focus to the panel on the right | |
+| `godotvim.focus.up` | `C-k` on `panel` | Move focus to the panel above | |
+| `godotvim.focus.down` | `C-j` on `panel` | Move focus to the panel below | |
+| `godotvim.focus.cycle_next` | (unbound, see below) | Cycle focus to the next panel | |
+| `godotvim.focus.cycle_prev` | (unbound, see below) | Cycle focus to the previous panel | |
+| `godotvim.search.accept` | `ret`, `esc` on `searchbox` | Leave the filter box, keeping the filter | a text field |
+| `godotvim.fs.create` | `a` on `dock.filesystem` | Create a file or folder | the FileSystem dock |
+| `godotvim.fs.delete` | `d` on `dock.filesystem` | Delete the selected path | the FileSystem dock |
+| `godotvim.fs.rename` | `r` on `dock.filesystem` | Rename the selected path | the FileSystem dock |
+| `godotvim.fs.yank_path` | `y` on `dock.filesystem` | Copy the selected path to the clipboard | the FileSystem dock |
+| `godotvim.fs.refresh` | `R` on `dock.filesystem` | Rescan the filesystem | the FileSystem dock |
+| `godotvim.debugger.frame_next` | `J` on `dock.debugger` | Select the next stack frame or breakpoint | a vertical cursor |
+| `godotvim.debugger.frame_prev` | `K` on `dock.debugger` | Select the previous stack frame or breakpoint | a vertical cursor |
+| `godotvim.debugger.frame_last` | `G` on `dock.debugger` | Select the deepest stack frame | a vertical cursor |
+| `godotvim.debugger.yank_frame` | `y` on `dock.debugger` | Copy the selected row to the clipboard | a vertical cursor |
+| `godotvim.completion.trigger` | (unbound: Ctrl+Space is Godot's Completion Query) | Open the completion popup | |
+| `godotvim.completion.next` | `C-n` on `editor.completion` | Next candidate, opening the popup if closed | |
+| `godotvim.completion.prev` | `C-p` on `editor.completion` | Previous candidate, opening the popup if closed | |
+| `godotvim.completion.confirm` | `C-y` on `editor.completion` | Accept the highlighted candidate (`replace = 1` also overwrites the rest of the word) | a visible popup |
+| `godotvim.completion.dismiss` | `C-e` on `editor.completion` | Close the popup, staying in Insert mode | a visible popup |
+| `godotvim.completion.navigate` | (unbound: the arrows are Godot's) | Hand the key to the popup's own handling | a visible popup |
+
+To bind Ctrl+Space yourself, write `"C-@"`: Godot reports Ctrl+Space as
+Ctrl+`@`.
+
+**Cycle focus ships unbound.** Inside the script editor `C-w w` already
+cycles panels, and `C-w` cannot be a panel binding without breaking the `C-w`
+menu in the editor. To cycle from a dock, bind it yourself:
+
+```toml
+[panel.panel]
+"A-]" = { action = "godotvim.focus.cycle_next", flags = ["physical", "void", "norepeat"] }
+"A-[" = { action = "godotvim.focus.cycle_prev", flags = ["physical", "void", "norepeat"] }
+```
+
+### Multi-key sequences
+
+A key may be a sequence of up to 8 keys, written with spaces, but **only on
+surfaces the script editor cannot reach**:
+
+```toml
+# Legal: dock.filesystem is never live while you edit a script.
+[panel."dock.filesystem"]
+d = false
+"d d" = { action = "godotvim.fs.delete", flags = ["physical"] }
+```
+
+`panel` and every `editor.*` surface reject a sequence, and so does any
+ancestor of an `editor.*` surface (`panel` is `editor.nav`'s parent). On those
+surfaces a single key is refused too when it starts a Helix key sequence in
+the editor: `g`, `space`, `C-w`, `m`, `z`, `[`, `f`, `"`, a digit and the
+like. Taking such a key there would leave the key after it stranded.
+
+A sequence reserves its first key on that surface: after the example above, a
+bare `d` in the FileSystem dock waits **Timeout Length** for the second key.
+`:panelmap` lists every reservation under its surface. Add `nowait` to a
+shorter rule to opt it out of the wait.
+
+### What gets rejected
+
+`:panelmap` reports every rejection and names the offending part. Common ones:
+
+| Entry | Rejected because |
+|-------|------------------|
+| `[panel.sidebar]` `j = "godotvim.item.next"` | no surface named `sidebar` |
+| `[panel.Dock]` `j = ...` | surface ids are lowercase |
+| `[panel.dock]` `j = "godotvim.item.nxt"` | no action named `godotvim.item.nxt` |
+| `[panel.dock]` `j = "filesystem_dock/rename"` | not an action id and not `native` |
+| `[panel."editor.insert"]` `"C-h" = ...` | `editor.insert` is a barrier and takes no bindings |
+| `[panel.panel]` `"g d" = ...` | `panel` is reachable from the script editor, so its bindings must be a single key |
+| `[panel.panel]` `g = ...` | `g` starts a key sequence in the editor |
+| `[panel.dock]` `j = { action = "godotvim.item.next", params = { count = 0 } }` | `count` is outside `1..=100` |
+| `[panel.dock]` `j = { action = "godotvim.item.next", flags = ["physicl"] }` | unknown flag |
+| `[panel.dock]` `j = { action = "godotvim.item.next", repeat = 2 }` | unknown field (`action`, `flags`, `params`) |
 
 ---
 
 ## Settings
 
-All settings are in **Editor > Editor Settings > Plugins > GodotVim**.
+All settings are in **Editor > Editor Settings > Plugins > GodotVim**. They are
+per-user editor settings, stored in Godot's `editor_settings-*.tres`, not in
+the project.
 
-> **Note:** Indent settings (tab size, spaces vs tabs) are read from Godot's CodeEdit, not GodotVim. Configure them in **Editor > Editor Settings > Text Editor > Behavior > Indent**.
+Indent settings (tabs or spaces, indent size) are Godot's: **Text Editor >
+Behavior > Indent**. `>`, `<` and `C-c` follow them.
 
 ### General
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Enabled | `plugins/GodotVim/enabled` | `bool` | `true` | **Master switch**: global, per-user editor setting (stored in `editor_settings-*.tres`, not `project.godot`). When `false` the plugin is inert: no keybindings, overlays, input handling, input signal handlers, filesystem-prompt interception, or `.godot-vimrc` sourcing occur. What remains connected while inert: the settings listener (so re-enable is observed), two idle one-shot timers (the mapping timer and the panel timer) whose connections persist but never fire while input is off, filesystem Callables (plain data), the process-global panic hook, and the always-loaded native extension. To disable only one project, turn off the plugin in that project's **Project Settings → Plugins** (writes `project.godot`). |
-| Log Level | `plugins/GodotVim/log_level` | `enum` | `Off` | `Off`, `Error`, `Warn`, `Info`, `Debug`, `Trace`. |
+| Enabled | `plugins/GodotVim/enabled` | `bool` | `true` | Master switch for every project. When `false` the plugin handles no keys, draws no overlays and reads no config. To turn it off for one project only, disable it in that project's **Project Settings > Plugins**. |
+| Log Level | `plugins/GodotVim/log_level` | `enum` | `Off` | `Off`, `Error`, `Warn`, `Info`, `Debug`, `Trace`. See [DEBUGGING.md](DEBUGGING.md). |
 
-### Editor Behavior
-
-| Setting | Key | Type | Default | Description |
-|---------|-----|------|---------|-------------|
-| Scroll Off | `plugins/GodotVim/editor/scrolloff` | `int` | `5` | Minimum lines above/below cursor (0-20). |
-| Textwidth | `plugins/GodotVim/editor/textwidth` | `int` | `0` | Vim `textwidth`, 0 to 200: the width at which typing breaks lines where `formatoptions` allows it. In GDScript and shaders only comments wrap, JSON never does (see [Filetype Plugins](#filetype-plugins)). `0` never breaks; `gq` formats at 79 when it is `0`. Shown as **Textwidth** under **Godot Vim > Editor**; filter for `textwidth` to find it. |
-| Filetype Plugin | `plugins/GodotVim/editor/filetype_plugin` | `bool` | `true` | Vim's `filetype plugin on`: run the [filetype plugins](#filetype-plugins), and turn detection back on after a vimrc `filetype off`. Off is `filetype plugin off`. A change here wins over the vimrc line until the vimrc is sourced again. |
-| Clipboard | `plugins/GodotVim/editor/clipboard_enabled` | `bool` | `false` | Sync Vim registers with system clipboard. |
-| Ignore Case | `plugins/GodotVim/editor/ignorecase` | `bool` | `false` | Case-insensitive search. |
-| Smart Case | `plugins/GodotVim/editor/smartcase` | `bool` | `false` | Uppercase in pattern overrides Ignore Case. |
-| Line Numbers | `plugins/GodotVim/editor/line_number_mode` | `enum` | `Hybrid` | `None`, `Absolute`, `Relative`, `Hybrid`. |
-| Inccommand | `plugins/GodotVim/editor/inccommand` | `enum` | `nosplit` | Live `:s` preview. `nosplit` = enabled, `off` = disabled. |
-| Highlight Yank | `plugins/GodotVim/editor/highlight_yank_duration` | `int` | `150` | Yank highlight duration in ms, 0 to 5000 (0 = disabled). |
-
-### Cursor
+### Editor
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Enabled | `plugins/GodotVim/cursor/enabled` | `bool` | `true` | Custom cursor overlay (disable for native caret). **NOT the master toggle, see General → Enabled.** |
-| Lerp Speed | `plugins/GodotVim/cursor/lerp_speed` | `float` | `25.0` | Cursor glide speed, on a log-scaled slider from 1 to 500. Higher is snappier; 500 settles within one 60 Hz frame. Values above 500 can be typed in but are not perceptibly faster. |
-| Underline Height | `plugins/GodotVim/cursor/underline_height` | `float` | `4.0` | Replace-mode underline height in pixels. |
-| Normal Color | `plugins/GodotVim/cursor/normal_mode_color` | `Color` | `#FFFFFF` | Cursor color in Normal mode. |
-| Insert Color | `plugins/GodotVim/cursor/insert_mode_color` | `Color` | `#55FF7F` | Cursor color in Insert mode. |
-| Visual Color | `plugins/GodotVim/cursor/visual_mode_color` | `Color` | `#FFB855` | Cursor color in Visual mode. |
-| Replace Color | `plugins/GodotVim/cursor/replace_mode_color` | `Color` | `#FF333399` | Cursor color in Replace mode. |
-| Operator Mode Color | `plugins/GodotVim/cursor/operator_mode_color` | `Color` | `#FFB855` | Cursor color in Operator-pending mode. |
-| Command Mode Color | `plugins/GodotVim/cursor/command_mode_color` | `Color` | `#FFFFFF` | Cursor color in Command-line mode. |
+| Line Number Mode | `plugins/GodotVim/editor/line_number_mode` | `enum` | `Hybrid` | `None`, `Absolute`, `Relative`, `Hybrid`. See [Line numbers](#line-numbers). |
+
+### Cursor settings
+
+| Setting | Key | Type | Default | Description |
+|---------|-----|------|---------|-------------|
+| Enabled | `plugins/GodotVim/cursor/enabled` | `bool` | `true` | The cursor overlay. Off, Godot's own caret is used. **Not** the master switch. |
+| Lerp Speed | `plugins/GodotVim/cursor/lerp_speed` | `float` | `25.0` | Glide speed, on a log-scaled slider from 1 to 500. Higher is snappier; 500 settles within one 60 Hz frame. |
+| Underline Height | `plugins/GodotVim/cursor/underline_height` | `float` | `4.0` | Kept from GodotVim; no GodotHelix mode draws an underline cursor. |
+| Normal Mode Color | `plugins/GodotVim/cursor/normal_mode_color` | `Color` | `#FFFFFF` | Cursor colour in Normal mode. |
+| Insert Mode Color | `plugins/GodotVim/cursor/insert_mode_color` | `Color` | `#55FF7F` | Cursor colour in Insert mode. |
+| Visual Mode Color | `plugins/GodotVim/cursor/visual_mode_color` | `Color` | `#FFB855` | Cursor colour in Select mode. |
+| Command Mode Color | `plugins/GodotVim/cursor/command_mode_color` | `Color` | `#FFFFFF` | Cursor colour while a prompt is open. |
 
 Glide time to settle, in ms (`ln(2 * distance) / speed`):
 
@@ -562,482 +1094,117 @@ Glide time to settle, in ms (`ln(2 * distance) / speed`):
 | 100 | 37 | 69 | 83 |
 | 500 | 7 | 14 | 17 |
 
-The animation is exponential decay, so it is frame-rate independent in wall
-clock: 500 takes the same 17 ms at 60, 144 and 240 Hz. Only the cursor's own
-motion is animated. Scrolling, folding and resizing translate it in the same
-frame, so it never trails the text it sits on.
+The animation is exponential decay, so it is frame-rate independent.
+Scrolling, folding and resizing move the cursor in the same frame, so it never
+trails the text it sits on. Blink, line highlighting and beam width are
+Godot's settings under `text_editor/appearance/caret/`.
 
-> **Note:** Line highlighting, cursor blink, and beam width are controlled by Godot's native settings under `text_editor/appearance/caret/`.
-
-### Key Mapping
+### Mapping
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Timeout Length | `plugins/GodotVim/mapping/timeoutlen` | `int` | `1000` | Timeout for ambiguous mappings in ms. |
-| Config File Path | `plugins/GodotVim/mapping/config_file_path` | `string` | `""` | Path to `.godot-vimrc`. Empty = auto-resolve. |
+| Timeoutlen | `plugins/GodotVim/mapping/timeoutlen` | `int` | `1000` | How long a multi-key panel binding waits for its next key, in ms (100 to 5000). Keys in the script editor do not time out. |
+| Config File Path | `plugins/GodotVim/mapping/config_file_path` | `string` | `""` | A `config.toml` to read instead of the project's or the user's. Empty: `res://.godot-helix.toml`, else `user://godot-helix.toml`. |
 
 ### Input
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Passthrough Keys | `plugins/GodotVim/input/passthrough_keys` | `string` | `""` | Comma-separated keys the script editor hands to Godot instead of Vim (e.g. `<C-v>,<C-a>`). Docks never check it. |
-| Back As Escape | `plugins/GodotVim/input/back_as_escape` | `bool` | `true` | Android only, and listed only there: in the script editor the Back key and gesture back act as Esc. Off, Back does what the Android editor does with it. |
+| Passthrough Keys | `plugins/GodotVim/input/passthrough_keys` | `string` | `""` | Comma-separated keys the script editor hands to Godot in every mode, in angle-bracket notation (`<C-v>,<C-a>`). Docks never check it. |
+| Back As Escape | `plugins/GodotVim/input/back_as_escape` | `bool` | `true` | Android only, and listed only there: in the script editor the Back key and the back gesture act as Esc. |
 
-Godot builds the settings tree from the key path, so these render under
-**Input**, not under **Key Mapping** where Passthrough Keys' two former
-neighbours sit.
-
-### Security Settings
+### Security settings
 
 | Setting | Key | Type | Default | Description |
 |---------|-----|------|---------|-------------|
-| Shell Execution | `plugins/GodotVim/security/shell_execution` | `enum` | `Disabled` | Allow `:!` commands. |
-| File Access Scope | `plugins/GodotVim/security/file_access_scope` | `enum` | `Project Only` | Restrict file ops to `res://` and `user://`. |
-| Project Vimrc | `plugins/GodotVim/security/project_vimrc` | `enum` | `Sandbox` | `Disabled`, `Sandbox`, `Trusted`. |
+| Shell Execution | `plugins/GodotVim/security/shell_execution` | `enum` | `Disabled` | `Disabled` or `Enabled`: allow `\|`, `A-\|`, `!`, `A-!`, `$` and `:sh`. |
+| File Access Scope | `plugins/GodotVim/security/file_access_scope` | `enum` | `ProjectOnly` | `ProjectOnly` or `Unrestricted`: where `:w {path}` and `:open` may reach. |
+| Project Vimrc | `plugins/GodotVim/security/project_vimrc` | `enum` | `Sandbox` | `Disabled`, `Sandbox`, `Trusted`: how much of `res://.godot-helix.toml` loads. |
 
-A project cannot change these three or Config File Path: see [Security](#security).
-
-### Status Bar Colors
-
-All configurable in **Editor > Editor Settings > Plugins > GodotVim > Status Bar**:
-
-| Setting | Key | Type | Default | Description |
-|---------|-----|------|---------|-------------|
-| Normal BG | `plugins/GodotVim/status_bar/normal_bg` | `Color` | `rgb(0.5, 0.6, 0.8)` | Background in Normal mode. |
-| Insert BG | `plugins/GodotVim/status_bar/insert_bg` | `Color` | `rgb(0.6, 0.8, 0.5)` | Background in Insert mode. |
-| Visual BG | `plugins/GodotVim/status_bar/visual_bg` | `Color` | `rgb(0.8, 0.5, 0.5)` | Background in Visual mode. |
-| Replace BG | `plugins/GodotVim/status_bar/replace_bg` | `Color` | `rgb(0.9, 0.6, 0.3)` | Background in Replace mode. |
-| Command BG | `plugins/GodotVim/status_bar/command_bg` | `Color` | `rgb(0.157, 0.173, 0.204)` | Background in Command-line mode. |
-| Recording BG | `plugins/GodotVim/status_bar/recording_bg` | `Color` | `rgb(0.9, 0.2, 0.2)` | Background while recording a macro. |
-| Text FG | `plugins/GodotVim/status_bar/text_fg` | `Color` | `#FFFFFF` | Foreground text color. |
-| Error FG | `plugins/GodotVim/status_bar/error_fg` | `Color` | `rgb(1.0, 0.3, 0.3)` | Foreground color for error messages. |
-
----
-
-## Custom Commands
-
-Godot-specific ex-commands, in addition to standard Vim commands.
-
-| Command | Alias | Description |
-|---------|-------|-------------|
-| `:run` | `:play` | Run main scene (F5) |
-| `:runcurrent` | `:playcurrent` | Run current scene (F6) |
-| `:stop` | | Stop running scene |
-| `:zen` | | Distraction-free mode |
-| `:unzen` | | Exit distraction-free mode |
-| `:GodotBreakpoint` | | Toggle breakpoint |
-| `:GodotContinue` | `:cont` | Debugger continue |
-| `:GodotNext` | `:next` | Step over |
-| `:GodotStepIn` | `:stepin` | Step into |
-| `:GodotStepOut` | `:stepout` | Godot's debugger exposes no step-out, so this continues instead and says so in the status bar |
-| `:GodotPause` | `:pause` | Pause execution |
-| `:FileSystem` | | Focus FileSystem dock |
-| `:Inspector` | | Focus Inspector dock |
-| `:Scene` | | Focus Scene tree dock |
-| `:Script` | | Switch to Script editor |
-| `:Output` | | Focus Output panel |
-| `:save` | | Save current file |
-| `:saveall` | | Save all scenes |
-| `:savescene` | | Save current scene |
-| `:mappings` | | Open key mapping dialog |
-| `:panelmap` | | List all panel bindings and rejected config lines |
-| `:panelmap {keys}` | | Explain how `{keys}` resolves in the script editor |
-| `:perf` | | Show keystroke performance stats |
-| `:vimdebug` | | Toggle debug annotations |
-| `gd` | | Go to the definition of the symbol under the cursor |
-| `K` | | Show Godot's documentation tooltip for the symbol under the cursor |
-
-`gd` and `K` are Normal-mode keys rather than ex-commands. They are listed here
-because they are Godot integrations rather than Vim engine features.
-
----
-
-## Preset Mappings
-
-20 built-in presets, togglable via `:mappings` dialog or `.godot-vimrc` preset markers.
-
-| Keys | Action | Default |
-|------|--------|---------|
-| `jj` | Exit insert mode | off |
-| `jk` | Exit insert mode | off |
-| `<Space>w` | Save file | off |
-| `<Space>W` | Save all | off |
-| `<Space>n` | Next buffer | off |
-| `<Space>p` | Previous buffer | off |
-| `<Space>db` | Toggle breakpoint | off |
-| `<Space>dc` | Continue | off |
-| `<Space>dn` | Step over | off |
-| `<Space>di` | Step in | off |
-| `<Space>do` | Continue (Godot exposes no step-out) | off |
-| `<Space>r` | Run main scene | off |
-| `<Space>R` | Run current scene | off |
-| `<Space>S` | Stop scene | off |
-| `<Space>e` | FileSystem dock | off |
-| `<Space>i` | Inspector dock | off |
-| `<Space>s` | Script editor | off |
-| `<Space>z` | Zen mode | off |
-| `<Space>Z` | Exit zen mode | off |
-| `<Esc>` | Clear search highlights | off |
-
----
-
-## .godot-vimrc Syntax
-
-Place a `.godot-vimrc` file at your project root (`res://.godot-vimrc`) or user directory (`user://.godot-vimrc`). Auto-detected on startup, re-read with `:source`.
-
-### Supported Commands
-
-| Syntax | Description |
-|--------|-------------|
-| `let mapleader = "x"` | Set leader key (must come before `<Leader>` mappings) |
-| `set timeoutlen=N` | Mapping timeout in milliseconds |
-| `set {option}` / `setlocal {option}` | Any option from [Vim Options](#vim-options-set); `setlocal` acts like `set` here |
-| `filetype plugin on` / `filetype plugin off` | Turn the [filetype plugins](#filetype-plugins) on or off; `filetype on` / `filetype off` turn detection on or off. A leading `:`, a trailing `" comment` and `\| next-command` are accepted. |
-| `nmap` / `nnoremap` | Normal mode mapping |
-| `imap` / `inoremap` | Insert mode mapping |
-| `vmap` / `vnoremap` | Visual mode mapping |
-| `omap` / `onoremap` | Operator-pending mode mapping |
-| `cmap` / `cnoremap` | Command-line mode mapping |
-| `map` / `noremap` | Normal + Visual + Operator-pending |
-| `panelmap` | Bind a key outside the script editor: docks, panels, FileSystem, debugger, completion popup ([details](#panel-key-bindings-panelmap)) |
-| `panelunmap` | Remove a panel binding |
-
-Every other command the engine runs works too, such as `iabbrev`, `unmap` or
-`echo`, and `if has('godot')` … `endif` fences lines meant only for Vim, since
-`has('godot')` is true here. A line that fails reports its file, line and error
-in Output and `:messages`; a `|` ends a mapping, so write `<Bar>` inside one.
-
-The recursive forms (`map`, `nmap`, `vmap`, `imap`, `omap`, `cmap`) are refused
-in a committed `res://.godot-vimrc` under the default `Sandbox` policy whatever
-they map to, and so are mappings to GodotVim's own commands such as `:run`. Use
-the `noremap` forms there, or put such lines in your own vimrc. See
+A project cannot change these three or Config File Path: see
 [Security](#security).
 
-### Key Notation
-
-| Notation | Key |
-|----------|-----|
-| `<Esc>` | Escape |
-| `<CR>` | Enter |
-| `<Space>` | Space |
-| `<Leader>` | Leader key value |
-| `<C-x>` | Ctrl + x |
-| `<S-x>` | Shift + x |
-| `<A-x>` / `<M-x>` | Alt / Meta + x |
-| `<Action>(shortcut path)` | Execute a Godot editor action by editor shortcut path |
-
-### Godot Actions
-
-Invoke any Godot editor shortcut by name using `<Action>` in mappings or `:action` from the command line:
-
-```vim
-" In .godot-vimrc: map Leader+s to save
-nnoremap <Leader>s <Action>(editor/save_scene)
-
-" From command line
-:action editor/save_scene
-:actionlist script_text_editor    " list actions matching a filter
-```
-
-Use `:actionlist` to browse all available shortcut paths, or see [Godot's default key mapping](https://docs.godotengine.org/en/stable/tutorials/editor/default_key_mapping.html) for the full reference with descriptions.
-
-**Limitation:** Actions in `scene_tree/`, `spatial_editor/`, `canvas_item_editor/`, and `filesystem_dock/` categories will not fire while the text editor is focused. Godot's own code blocks these shortcuts when a text field has focus. Actions in `script_text_editor/`, `script_editor/`, and `editor/` categories work reliably from within the code editor.
-
-### Preset Markers
-
-Control built-in preset state in your config file:
-
-```vim
-" preset:enabled        <- active preset
-nnoremap <Space>r :run<CR>
-
-" preset:disabled       <- inactive preset
-" inoremap jj <Esc>
-```
-
----
-
-## Panel Key Bindings (panelmap)
-
-Everything GodotVim does **outside** the script editor is a table of bindings you can read, change and remove: moving focus between panels (`Ctrl-h/j/k/l`), navigating docks with `h/j/k/l`, the FileSystem file operations (`a`/`d`/`r`/`y`/`R`), the debugger keys (`J`/`K`/`G`/`y`), and Vim's keys on the autocomplete popup (`Ctrl-N`/`Ctrl-P`/`Ctrl-Y`/`Ctrl-E`; Enter, Tab and the arrows are Godot's own popup keys, see [The completion popup](#the-completion-popup), and `Esc` is deliberately not bound there).
-
-Those 26 bindings are not hardcoded. They are `panelmap` lines the plugin writes for itself and hands to the same parser that reads your `.godot-vimrc`. Anything the defaults can express, you can express.
-
-```
-panelmap   [<flag> ...] <surface> <lhs> <target> [key=value ...]
-panelunmap <surface> <lhs>
-```
-
-Zero config is still the default. If you never write a `panelmap` line, the shipped keyset is exactly what you get.
-
-### Where the lines go
-
-`panelmap` and `panelunmap` are ordinary `.godot-vimrc` lines. They live in the same file as your `nnoremap` mappings, in any order.
-
-Exactly **one** config file is read, and the first hit wins:
-
-1. **Editor Settings → Plugins → GodotVim → Key Mapping → Config File Path**, if you set it
-2. `res://.godot-vimrc`, your project root, committed with the project
-3. `user://.godot-vimrc`, per-user, shared by every project you open
-
-There is no layering between files: if `res://.godot-vimrc` exists, `user://.godot-vimrc` is never read. After editing the file by hand, run `:source`. Mappings and the panel binding table are rebuilt from the file, the binding table atomically, so a broken line can never leave a half-built keyset live. Abbreviations, `sethandler` keys and the leader are reset first too. Options are applied on top of the current values, as Vim's `:source` does: an option line you delete keeps its value until a restart.
-
-### Seeing what you have
-
-| Command | What it prints |
-|---------|----------------|
-| `:panelmap` | Every live binding, grouped by surface, in the exact syntax you would paste back into a vimrc, and every line of your config that was **rejected** and the reason |
-| `:panelmap {keys}` | One key, resolved against the script editor in Normal mode, where you typed it: the focus chain that was sampled, the surface stack, which rule won and on which surface, which gate stopped it if none did, and whether the key is consumed |
-
-Both print to the **Output** panel, not the status bar, since a resolution trace is a dozen lines.
-
-Two things to know about `:panelmap {keys}`. The command line belongs to the script editor: it is drawn in the editor's status bar and opens only while the editor has focus, so you cannot type `:` in a dock, and Vim is back in Normal mode by the time the command runs. `:panelmap {keys}` therefore answers for the script editor in Normal mode, and the focus chain it prints is the editor's. Because the completion popup can never be open at that moment, the report also prints a clearly labelled **counterfactual** section showing how the key would resolve if the script editor were in Insert mode with the popup open, and names the Godot shortcuts that decide a key no rule there claims. To check a key in a dock, a panel, the Inspector or a viewport, run bare `:panelmap` and look the key up under that place's surface (see [Surfaces](#surfaces-and-why-deeper-wins)). With the script editor floating in its own window, the report samples the main window's focus instead, which is not the editor. And it answers for the key **as written**: a real keystroke on a non-QWERTY layout also carries a US-QWERTY position that a written left-hand side cannot reconstruct, so a `<physical>` rule may be reachable in practice without appearing in the trace.
-
-A malformed line costs you that line and nothing else. The rest of your config still loads. `:panelmap` is the primary channel for those rejections and needs no setup at all.
-
-To watch them scroll past as the file loads instead, set **Editor Settings → Plugins → GodotVim → Log Level** to `Debug`. **The default is `Off`**, which is exactly why a rejected binding can otherwise look like a key that simply stopped working: the diagnostic exists, it is just not being printed. `Debug` also reports how many bindings were rebuilt. Every other error in the file, and every command the `Sandbox` policy refused, is printed to Output whatever the Log Level: the first 100 of a load, then a line saying how many more there were.
-
-### Rebinding is `panelunmap` + `panelmap`
-
-There is exactly one binding per (surface, key), and a second `panelmap` on the same surface and key replaces the first. But **adding a key never removes the old one**: there is no implicit "move this verb". To relocate a binding, unmap the old key and map the new one:
-
-```vim
-" Dock navigation on Colemak's home row instead of j/k.
-panelunmap dock j
-panelunmap dock k
-panelmap <physical> dock n godotvim.item.next
-panelmap <physical> dock e godotvim.item.prev
-```
-
-Without the two `panelunmap` lines, `j` and `k` would keep working alongside `n` and `e`.
-
-Two more things you can do with `panelunmap`:
-
-```vim
-" Turn a key off entirely, d in the FileSystem dock no longer deletes.
-panelunmap dock.filesystem d
-
-" Hand a key back to Godot at one surface instead of turning it off.
-" `native` stops the lookup here; the key is not passed further up the forest.
-panelmap dock.filesystem <C-h> native
-```
-
-`panelunmap` and `native` are not the same thing. `panelunmap` removes the rule and lets the search continue to the parent surface; `native` is a rule that terminates the search and gives the keystroke to Godot.
-
-### Surfaces, and why deeper wins
-
-A **surface** is a named place in the editor UI. Surfaces form a tree, and a keystroke is resolved by walking from the surface that has focus **up to the root**, taking the first rule that matches. That is the whole specificity mechanism, there are no priorities to assign.
-
-| Surface | Parent | What has focus there |
-|---------|--------|----------------------|
-| `panel` | (root) | The root of everything below. Reached by the upward walk and never claimed directly, this is where cross-panel keys belong. |
-| `dock` | `panel` | Any focusable `Tree`, `ItemList` or `RichTextLabel`: Scene tree, Output log, built-in docs. |
-| `dock.filesystem` | `dock` | The FileSystem dock's tree or file list. |
-| `dock.debugger` | `dock` | The Debugger panel's Stack Frames / Breakpoints trees. |
-| `searchbox` | `panel` | A dock's filter `LineEdit`: it sits beside a list, tree or log and Godot gives its Enter no job of its own. Usually the box `/` jumps to. |
-| `prompt` | `panel` | GodotVim's own FileSystem create/rename prompt. |
-| `editor.nav` | `panel` | The attached script editor in Normal, Visual or Operator-pending mode. |
-| `editor.insert` |, (root) | The attached script editor in any *other* mode, Insert, Replace, Select. **Takes no bindings.** |
-| `editor.completion` |, (root) | An **overlay**: the script editor in an insert-like mode, joined per keystroke rather than by focus. Grants the `POPUP` capability while the completion popup is visible. |
-| `foreign` |, (root) | Somebody else's text input, a Project Settings field, an addon's editor, or a field beside a list whose Enter Godot handles: the Find and Replace bar, the docs page's Find bar, the FileSystem path field. **Takes no bindings.** |
-| `unknown` | `panel` | A focused control none of the above claimed, such as the Inspector's sliders and buttons, or no focus owner at all. The Inspector itself is not a list, so it is not a `dock`. |
-
-Because `dock.filesystem` is deeper than `dock`, `r` renames a file in the FileSystem dock and moves to the previous item everywhere else, same key, two rules, no conflict:
-
-```vim
-panelmap dock r godotvim.item.prev
-panelmap <physical> dock.filesystem r godotvim.fs.rename
-```
-
-Four surfaces stop the walk, in two different ways:
-
-- `editor.insert` and `foreign` are **barriers**. Nothing is looked up there and no ancestor is consulted, which is why `Ctrl-H` still backspaces in a Project Settings field and in Insert mode. Any `panelmap` on them is rejected.
-- `searchbox` and `prompt` are **sealed**: bare keys stop there and reach the control's own input handling, so you can type in a filter box, while keys carrying Ctrl, Alt or Meta keep walking up to `panel`, which is how `Ctrl-h/j/k/l` still escapes them.
-
-Only the key **as typed** takes part in that walk. The US-QWERTY positional fallback (see `<physical>` below) is offered to every surface only after the typed key has been offered to all of them, so a positional guess on a deep surface can never beat what you actually pressed on a shallow one.
-
-### Targets
-
-| Target | Meaning |
-|--------|---------|
-| `godotvim.*` | A registered action id, see the table below. A typo is rejected at load, never a silently dead key. |
-| `native` | Give this keystroke back to Godot at this surface and stop walking. |
-
-The target vocabulary is deliberately closed. There is no shell form, no `:` command form, and no way for a binding to expand into another mapping, which is what makes it safe to honour `panelmap` lines from a committed project config (see [Security](#security)).
-
-### Flags
-
-Flags come first, in any order, each at most once.
-
-| Flag | Effect | On `editor.completion` |
-|------|--------|------------------------|
-| `<physical>` | Also match this rule against the key's **US-QWERTY physical position**, when that differs from what was typed. Opt-in per rule. | Inert: the surface refuses the positional probe (see below) |
-| `<void>` | Consume the keystroke whether or not the action succeeded, and stop the walk. Without it, a declining action lets the key fall through. | Live |
-| `<norepeat>` | Ignore auto-repeat while the key is held. The rule fires once per press. | Live |
-| `<shift>` | Also match this key with Shift held. Only meaningful for named keys (`<CR>`, `<Esc>`, `<Up>`…), `R` is already the shifted spelling of `r`. | Live |
-| `<nowait>` | Fire immediately even if this key is also the first key of a longer sequence, instead of waiting `timeoutlen` for the rest. | Inert: multi-key sequences are refused there, so no wait can exist |
-
-**Why the shipped defaults carry the flags they do**: these are not decoration, and dropping one has a specific consequence:
-
-- The four `panel` chords are `<physical> <void> <norepeat>`.
-  - **Drop `<physical>` and `Ctrl-h/j/k/l` silently stop working on non-QWERTY layouts.** On Dvorak, Colemak or AZERTY, the key in the QWERTY `j` position does not report `j`; the positional probe is the only thing that finds it, and it is offered only to rules that asked for it.
-  - **Drop `<void>` and the chords leak to Godot at the edges of your layout.** `godotvim.focus.left` declines when there is no panel to the left; an elastic rule then hands `Ctrl-h` to Godot, which will do something else with it. `<void>` is what makes "no panel that way" a no-op instead of a surprise.
-  - **Drop `<norepeat>` and holding `Ctrl-j` queues a focus-grab storm**: roughly twenty deferred focus changes a second for as long as the key is down.
-- `dock` and `dock.filesystem` navigation and file-operation keys are `<physical>` for the same layout reason. `<CR>` and `<Esc>` on `dock` are not: named keys have no layout ambiguity.
-- The two `searchbox` rules are `<shift>`, so Shift+Enter and Shift+Esc leave the filter box exactly like the unshifted keys, matching what the filter box did before it was a binding table.
-
-If you rebind one of these, carry the flags across. The `:panelmap` listing prints every rule with its flags, so you can copy the line you are replacing.
-
-Two flags are inert on `editor.completion`, for **two different reasons**, and `:panelmap {keys}` prints both: `<physical>` because the surface declares `refuses_positional: true` (inside the attached editor a positional guess would turn a Dvorak `Ctrl-p` into a completion key), and `<nowait>` because the surface is editor-reachable and therefore refuses multi-key left-hand sides at load, so there is never a wait to skip.
-
-### Parameters
-
-Trailing `key=value` pairs, at most **4** per rule. Values are **decimal integers only**: there is no string or enum form.
-
-Parameters are honoured on every surface, `editor.completion` included.
-
-| Parameter | Range | Meaning |
-|-----------|-------|---------|
-| `count` | `1`–`100` | Repeat the action this many times per keystroke. |
-| `replace` | `0` or `1` (default `0`) | On `godotvim.completion.confirm`: with `1`, also overwrite the rest of the word after the caret, like Godot's Completion Replace. |
-
-A `require_selection=` parameter from a v1.8 config still loads and does nothing.
-
-```vim
-" Half-page-ish movement in any dock.
-panelmap dock <C-d> godotvim.item.next count=10
-panelmap dock <C-u> godotvim.item.prev count=10
-```
-
-An out-of-range `count` is rejected at load rather than quietly clamped, because an unbounded repeat is a frozen editor rather than a slow keystroke.
-
-### Actions
-
-29 verbs.
-
-**Needs** is what the focused control must be able to *do*, not what class it is. "A vertical cursor" is held by `Tree`, `ItemList` and `RichTextLabel`; "a hierarchy" only by `Tree`; "the FileSystem dock" is granted by the surface rather than the widget, which is what stops `panelmap dock a godotvim.fs.create` from creating files from a focused Scene tree. If the control cannot meet an action's needs, that rule is skipped and the keystroke keeps walking up, it does not die there.
-
-The **`:action`** column marks the verbs that also work by name, from `:action {id}` or `<Action>({id})` in a mapping. The rest need a real keystroke on a real surface, because they act on whatever the keystroke was aimed at.
-
-| Action id | Default binding | Does | Needs | `:action` |
-|-----------|-----------------|------|-------|-----------|
-| `godotvim.item.next` | `j` on `dock` | Move to the next item | a vertical cursor | |
-| `godotvim.item.prev` | `k` on `dock` | Move to the previous item | a vertical cursor | |
-| `godotvim.item.collapse` | `h` on `dock` | Collapse the current item | a hierarchy (`Tree`) | |
-| `godotvim.item.expand` | `l` on `dock` | Expand the current item | a hierarchy (`Tree`) | |
-| `godotvim.item.activate` | `<CR>` on `dock` | Open or activate the current item | activation (`Tree`, `ItemList`) | |
-| `godotvim.dock.search` | `/` on `dock` | Focus the dock's filter box |, | |
-| `godotvim.focus.editor` | `<Esc>` on `dock` | Return focus to the script editor |, | yes |
-| `godotvim.focus.left` | `<C-h>` on `panel` | Move focus to the panel on the left |, | yes |
-| `godotvim.focus.right` | `<C-l>` on `panel` | Move focus to the panel on the right |, | yes |
-| `godotvim.focus.up` | `<C-k>` on `panel` | Move focus to the panel above |, | yes |
-| `godotvim.focus.down` | `<C-j>` on `panel` | Move focus to the panel below |, | yes |
-| `godotvim.focus.cycle_next` | *(unbound, see below)* | Cycle focus to the next panel |, | yes |
-| `godotvim.focus.cycle_prev` | *(unbound, see below)* | Cycle focus to the previous panel |, | yes |
-| `godotvim.search.accept` | `<CR>`, `<Esc>` on `searchbox` | Leave the filter box, keeping the filter | a text field | |
-| `godotvim.fs.create` | `a` on `dock.filesystem` | Create a file or folder | the FileSystem dock | yes |
-| `godotvim.fs.delete` | `d` on `dock.filesystem` | Delete the selected path | the FileSystem dock | yes |
-| `godotvim.fs.rename` | `r` on `dock.filesystem` | Rename the selected path | the FileSystem dock | yes |
-| `godotvim.fs.yank_path` | `y` on `dock.filesystem` | Copy the selected path to the clipboard | the FileSystem dock | yes |
-| `godotvim.fs.refresh` | `R` on `dock.filesystem` | Rescan the filesystem | the FileSystem dock | yes |
-| `godotvim.debugger.frame_next` | `J` on `dock.debugger` | Select the next stack frame or breakpoint | a vertical cursor | |
-| `godotvim.debugger.frame_prev` | `K` on `dock.debugger` | Select the previous stack frame or breakpoint | a vertical cursor | |
-| `godotvim.debugger.frame_last` | `G` on `dock.debugger` | Select the deepest stack frame | a vertical cursor | |
-| `godotvim.debugger.yank_frame` | `y` on `dock.debugger` | Copy the selected row to the clipboard | a vertical cursor | |
-| `godotvim.completion.trigger` | *(unbound: Ctrl+Space is Godot's Completion Query)* | Open the completion popup |, | |
-| `godotvim.completion.next` | `<C-n>` on `editor.completion` | Next candidate, opening the popup if closed |, | |
-| `godotvim.completion.prev` | `<C-p>` on `editor.completion` | Previous candidate, opening the popup if closed |, | |
-| `godotvim.completion.confirm` | `<C-y>` on `editor.completion` | Accept the highlighted candidate (`replace=1` also overwrites the rest of the word) | a visible popup | |
-| `godotvim.completion.dismiss` | `<C-e>` on `editor.completion` | Close the popup, keeping insert mode | a visible popup | |
-| `godotvim.completion.navigate` | *(unbound: the arrows are Godot's)* | Hand this key to CodeEdit's own popup handling | a visible popup | |
-
-> To bind Ctrl+Space yourself, write `<C-@>`. Godot reports Ctrl+Space as Ctrl+`@` (the terminal NUL convention), so `<C-@>` is the spelling that actually fires. `<C-Space>` parses to a different key and would never match.
-
-**Cycle focus ships unbound.** `godotvim.focus.cycle_next` / `cycle_prev` have no default key: inside the script editor `Ctrl-W w` and `Ctrl-W W` already cycle panels through the Vim engine, and `Ctrl-W` cannot be taken as a panel binding without destroying the `Ctrl-W` sequences in the editor. To reach cycling from a dock, bind it yourself:
-
-```vim
-" Cycle panel focus with Alt+] and Alt+[ from anywhere.
-panelmap <physical> <void> <norepeat> panel <M-]> godotvim.focus.cycle_next
-panelmap <physical> <void> <norepeat> panel <M-[> godotvim.focus.cycle_prev
-```
-
-### Multi-key sequences
-
-A left-hand side may be up to 8 keys long, but **only on surfaces the script editor cannot reach**:
-
-```vim
-" Legal: dock.filesystem is never live while you are editing a script.
-panelunmap dock.filesystem d
-panelmap <physical> dock.filesystem dd godotvim.fs.delete
-```
-
-`panel` and every `editor.*` surface reject a multi-key binding, and so does any surface that is an ancestor of an `editor.*` surface, `panel` is `editor.nav`'s parent, so `panelmap panel gd …` is live while you are typing in a script and is refused. Reserving a bare key there would break the Vim sequence that starts with it.
-
-Binding a sequence implicitly reserves its first key on that surface: after the example above, a bare `d` in the FileSystem dock waits `timeoutlen` for the second key. `:panelmap` prints every reservation under the surface that owns it, so this is never invisible. Add `<nowait>` to a shorter rule to opt it out of the wait.
-
-### What gets rejected
-
-Every rejection is reported by `:panelmap` with the offending token named. The common ones:
-
-| Line | Rejected because |
-|------|------------------|
-| `panelmap sidebar j godotvim.item.next` | no surface named `sidebar` is declared |
-| `panelmap Dock j godotvim.item.next` | surface ids are lowercase, `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$` |
-| `panelmap dock j godotvim.item.nxt` | no action named `godotvim.item.nxt` is registered |
-| `panelmap dock j filesystem_dock/rename` | not an action id and not `native` |
-| `panelmap editor.insert <C-h> godotvim.focus.left` | `editor.insert` is a barrier and takes no bindings |
-| `panelmap panel gd godotvim.focus.left` | `panel` is reachable from the script editor, so its bindings must be a single key |
-| `panelmap panel g godotvim.focus.cycle_next` | `g` begins a Vim command sequence; binding it here would destroy the key that follows |
-| `panelmap dock <S-1> godotvim.item.next` | `<S-1>` is `!` on US and `+` on German, write the literal character instead |
-| `panelmap dock j godotvim.item.next count=0` | `count` is outside `1..=100` |
-| `panelmap <physicl> dock j godotvim.item.next` | unknown flag, expected one of `<nowait> <physical> <void> <norepeat> <shift>` |
-| `panelunmap dock j godotvim.item.next` | `panelunmap` takes exactly two operands |
-
-A typo in the **verb** is the one failure `:panelmap` cannot report: `panelmp dock j …` is not a panel line at all, so it is never claimed, never rejected, and never listed. If a rule is missing from `:panelmap` and no rejection mentions it, check the spelling of `panelmap` / `panelunmap` first.
+### Status bar colours
+
+| Setting | Key | Type | Default | Description |
+|---------|-----|------|---------|-------------|
+| Normal BG | `plugins/GodotVim/status_bar/normal_bg` | `Color` | `rgb(0.5, 0.6, 0.8)` | Background in Normal mode |
+| Insert BG | `plugins/GodotVim/status_bar/insert_bg` | `Color` | `rgb(0.6, 0.8, 0.5)` | Background in Insert mode |
+| Visual BG | `plugins/GodotVim/status_bar/visual_bg` | `Color` | `rgb(0.8, 0.5, 0.5)` | Background in Select mode |
+| Command BG | `plugins/GodotVim/status_bar/command_bg` | `Color` | `rgb(0.157, 0.173, 0.204)` | Background while a prompt is open |
+| Recording BG | `plugins/GodotVim/status_bar/recording_bg` | `Color` | `rgb(0.9, 0.2, 0.2)` | Background while recording a macro |
+| Text FG | `plugins/GodotVim/status_bar/text_fg` | `Color` | `#FFFFFF` | Text colour |
+| Error FG | `plugins/GodotVim/status_bar/error_fg` | `Color` | `rgb(1.0, 0.3, 0.3)` | Colour of error messages |
 
 ---
 
 ## Security
 
-GodotVim defaults to a locked-down security posture:
+GodotHelix is a native extension, so it ships restrictive:
 
-- **Shell execution disabled**: `:!` commands are blocked by default. Enable in EditorSettings under `security/shell_execution`.
-- **File access scoped to project**: `:w`, `:r`, `:e` restricted to `res://` and `user://` paths by default.
-- **Project overrides ignored**: Godot lets a project override Editor Settings (`[editor_overrides]` in `project.godot`, which **Override for Project** in the Editor Settings dialog writes). For Shell Execution, File Access Scope, Project Vimrc and Config File Path, GodotVim reads only your own Editor Settings value, so a committed project cannot turn on `:!`, widen file access, trust its own vimrc or point Config File Path at a file of its choosing. Output shows one warning when a project overrides one of them.
-- **Sandboxed project vimrc:** Under the default `Sandbox` policy each command of a project-level `.godot-vimrc` is judged as the engine will run it, by **allowlist**: a kind of command the policy does not name is refused. The engine reads the file as Vim does, splitting a line at `|`, joining a `\` continuation line to the line before, and skipping the branches of `:if` not taken, and asks the policy about every command it is about to run. Allowed are `set`, `setlocal` and `setglobal` (not the `shell*` and `*prg` options, `langmap` or `langremap`, nor any option the engine marks secure), `let mapleader`, `filetype` lines, the non-recursive `noremap` forms, `unmap` and `mapclear`, `echo` and `noh`, `panelunmap`, and `panelmap` lines targeting a registered `godotvim.*` action. A condition calls only `has()` and `exists()`, which run nothing. Everything else is refused: abbreviations, `sethandler`, `source`, `let` of a variable, editor commands such as `:w`, GodotVim's own commands, commands the engine lacks, and **every recursive `map` form regardless of its right-hand side** (`map`, `nmap`, `vmap`, `imap`, `omap`, `cmap`), because a recursive expansion can compose safe fragments into a dangerous one at runtime.
-  A mapping is judged by what its keys can run. The engine follows the keys through each mode and reports every command line they type, `<Cmd>…<CR>` included, and every key it cannot follow. A mapping is refused when it is an `<expr>` mapping, when its keys run a register (`@a`, `:@a`), the `!` filter, `:normal` or the command-line window, insert a register into a command line, recall history or complete there, or are too complex to follow; when it uses `<Plug>`, or `<Action>(...)` with anything but a registered `godotvim.*` action; and when a command it types would be refused or runs the shell (`:!`, `:r !`, `:w !`), sources a file, defines a mapping, an abbreviation, a handler or the leader, sets a variable, a secure or a blocked option, writes a named file (`:w other.gd`), runs `:mkvimrc`, runs an editor shortcut through `:action`, or runs one of GodotVim's own commands (`:run`, `:save`, ...). A `:g`, `:v`, `:windo`, `:bufdo` or `:tabdo` is judged by the command it runs. A mapping may still type `:w`, `:e {file}`, buffer and window commands and `:s`, as a mapping you type yourself would.
-  A command line is judged again when it runs, because a mapping can leave a line open for you to finish and a command-line mapping types into a line you started. Each command of a line that holds a key from a project vimrc mapping, whatever you typed into it, and the same line run again from history or with `@:`, is held to the rule for the commands a mapping types. A refused one does not run, nor does the rest of its line, and the status bar and `:messages` show `E48: Not allowed in sandbox: so f (Sandbox mapping: sources a file)`. Lines you type yourself, and lines of mappings from a trusted vimrc, run as before.
-  A refused command does not run, and nor does the rest of its line. It is listed in Output and `:messages` with its line and the reason, `res://.godot-vimrc:7: E48: Not allowed in sandbox: nnoremap <leader>d :normal dd<CR> (runs keys)`, and the status bar counts it; the file is never changed. Three policies: Disabled, Sandbox (default), Trusted.
-- **`:source {file}` trusts a file by where it lives**, as startup does: a file under `res://` or inside the project folder follows the Project Vimrc policy, and the status bar says how many commands the Sandbox refused or that `Disabled` refused the file. Any other file is yours and is trusted. A `source` line in a vimrc is answered the same way, and also follows File Access Scope; under the Sandbox it is refused.
-- **A trusted vimrc changes settings, not the editor.** `user://.godot-vimrc`, the file named by Config File Path, and a project vimrc under `Trusted` run everything the engine runs, but a line that would act on the editor, such as `:w`, `:e`, `:q`, `:!`, a buffer or window command or one of GodotVim's own commands, gives `E523: Not allowed here` instead of running. Mappings to those commands work.
-- **Panel bindings are honoured from a project vimrc**, but only because their right-hand side is a closed vocabulary. Under the default `Sandbox` policy a committed `res://.godot-vimrc` may use `panelunmap` (it can only *remove* a binding), `native` (it can only *reduce* what the plugin consumes), and any registered `godotvim.*` action id with integer-only parameters. None of those can expand into `:!`, `:source`, or another mapping, and an unregistered action id is refused at load. A `panelmap` line that fails to parse is refused rather than trusted, "unparseable" and "harmless" are different claims, and so is one with `<Shortcut>(...)` or on an `editor.*` surface. A refused line is listed in Output with its reason, as above. `Trusted` honours the file verbatim; `Disabled` skips it entirely. Lines in `user://.godot-vimrc`, or in a file you named yourself under Config File Path, are trusted at every tier. See [Panel Key Bindings](#panel-key-bindings-panelmap).
+- **Shell execution is disabled.** `|`, `A-|`, `!`, `A-!`, `$` and `:sh` show
+  "Shell commands are off: turn on Shell Execution in the plugin's Editor
+  Settings" until you set **Shell Execution** to `Enabled`.
+- **File access is scoped to the project.** `:w {path}`, `:open` and `:edit`
+  accept only `res://` and `user://` paths until you set **File Access Scope**
+  to `Unrestricted`. Under `ProjectOnly` a path with a `..` or `.` segment, a
+  `%`, a backslash or a NUL byte is refused too.
+- **Project overrides are ignored.** Godot lets a project override Editor
+  Settings (`[editor_overrides]` in `project.godot`, which **Override for
+  Project** in the Editor Settings dialog writes). For Shell Execution, File
+  Access Scope, Project Vimrc and Config File Path, GodotHelix reads only your
+  own value, so a committed project cannot turn on the shell, widen file
+  access, trust its own config or point Config File Path at a file of its
+  choosing. Output shows one warning when a project overrides one of them.
+- **A project's config is sandboxed.** **Project Vimrc** governs
+  `res://.godot-helix.toml`:
+  - `Disabled`: the file is not read.
+  - `Sandbox` (default): it loads, except that remaps to `:` command lines are
+    dropped and reported (`` `:run` skipped: this project's config is
+    sandboxed ``), since those can run the game, save files or reach the
+    shell. Its `[panel]` bindings are dropped too, since they can run dock
+    actions such as deleting files. Remaps to command names load.
+  - `Trusted`: everything loads.
+
+  The file named by Config File Path and `user://godot-helix.toml` are yours
+  and always load in full.
+- **Panel tables are a closed vocabulary.** A `[panel]` value can only name a
+  registered `godotvim.*` action, `native`, or remove a binding, with integer
+  parameters; there is no shell or `:` form. A project config's `[panel]`
+  bindings load only under `Trusted`.
 
 ---
 
-## Status Bar
+## Status bar
 
-A floating overlay anchored to the bottom-right of the editor:
+A floating overlay at the bottom right of the editor shows, in this order of
+priority:
 
-- Mode indicator with per-mode background colors
-- Command-line prompt with cursor
-- Error and info messages
-- Pending command display (showcmd: `d2` while waiting for motion)
-- Recording indicator with pulse animation
-- Pending mapping key display
+- an open prompt, with its label and cursor: `:w`, `search:foo`, `select:`,
+  `split:`, `keep:`, `remove:`, `pipe:`, `pipe-to:`, `insert-output:`,
+  `append-output:`, `keep-pipe:`, `rsearch:`;
+- a message or error, such as `yanked 2 selections to register "` or
+  `Pattern not found: foo`;
+- `recording @q NOR` while a macro records, with a pulsing background;
+- the mode with the keys typed so far: `NOR  g`, `NOR  "a`, `NOR  3`,
+  `NOR  m i`;
+- otherwise the mode: `NOR`, `INS` or `SEL`, followed by `(3 cursors)` when
+  there are several selections.
 
-Those colors are all settings; the table lives with the rest of them under
-[Status Bar Colors](#status-bar-colors).
+The colours are [settings](#status-bar-colours).
 
 ---
 
-## Line Numbers
+## Line numbers
 
-The **Line Numbers** setting picks how the number column counts. Only the
-numbers change: the breakpoint, fold and signal-connection gutters are
-Godot's in every mode.
+The **Line Number Mode** setting picks how the number column counts. Only the
+numbers change: the breakpoint, fold and signal-connection gutters are Godot's
+in every mode.
 
-- **Hybrid** (default): the current line shows its line number, the others their distance from it
-- **Relative**: every line shows its distance from the cursor line, which shows `0`
+- **Hybrid** (default): the current line shows its line number, the others
+  their distance from it
+- **Relative**: every line shows its distance from the cursor line, which
+  shows `0`
 - **Absolute**: Godot's own line numbers, untouched
 - **None**: no line numbers
 
@@ -1045,22 +1212,19 @@ In Relative and Hybrid a closed fold counts as one line, as it does for `j`
 and `k`, so the number beside a line is the count that reaches it. The rest
 follows Godot: **Text Editor > Appearance > Gutters > Show Line Numbers**
 decides whether the column is there, and its width, zero padding, minimum
-digit count and per-line colours are Godot's. Clicking a number selects
-that line, as in Godot, and enters Visual Line mode on it, or charwise
-Visual on the last line of a file with no trailing newline or after a drag
-upward.
+digit count and per-line colours are Godot's. Clicking a number selects that
+line, as in Godot.
 
 ---
 
-## Custom Cursor
+## Cursor
 
-The cursor overlay renders above Godot's native caret using a GLSL difference-blend shader:
+The cursor overlay is drawn over Godot's caret with a GLSL difference-blend
+shader, so it stays readable on any theme:
 
-- **Block** cursor in Normal, Visual, Select and Command-line mode
-- **Beam** cursor in Insert mode (configurable width)
-- **Underline** cursor in Replace mode (configurable height)
-- **Half block** while `d`, `c`, `y` or a case operator is pending; block for
-  every other pending operator, with the hue rotated per operator
-- Smooth exponential-decay lerp animation between positions
-- Square-wave blink when stationary
-- Per-mode colors configurable in EditorSettings
+- a **block** on the primary selection's cursor in Normal and Select mode
+- a blinking **beam** in Insert mode and while a prompt is open
+- a smooth glide between positions (see **Lerp Speed**)
+- a colour per mode (see [Cursor settings](#cursor-settings))
+
+Godot draws the selections themselves.

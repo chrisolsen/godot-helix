@@ -6,15 +6,14 @@
 //! remappable, while the identical action from a dock was an anonymous match
 //! arm. Once both address one `ActionSpec`, one binding table serves both.
 //!
-//! Ids are minted by the shell's own [`vim_core::keymap::NameRegistry`], the
-//! same interner vim-core uses for `<Plug>` and `<Action>` pseudo-keys, so an
+//! Ids are minted by the shell's own [`crate::keys::NameRegistry`], the
+//! interner that names a binding's slot, so an
 //! id can be carried inside a `KeyEvent` as `Key::Action(u32)` and flow
 //! through machinery that knows nothing about Godot.
 
+use crate::keys::KeyEvent;
 use godot::classes::Control;
 use godot::prelude::*;
-use vim_core::keymap::KeyEvent;
-use vim_core::VimString;
 
 use super::bind::Consumption;
 use super::caps::Caps;
@@ -57,9 +56,9 @@ pub(crate) const MAX_ACTION_COUNT: i64 = 100;
 /// string or enum form. A closed integer vocabulary is what makes extending
 /// the config sandbox provable: a parameter can never expand into `:!`,
 /// `:source`, or a recursive mapping chain, so a binding read from a
-/// project-level vimrc cannot become code execution.
+/// project-level config cannot become code execution.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Params(Vec<(VimString, i64)>);
+pub(crate) struct Params(Vec<(String, i64)>);
 
 impl Params {
     pub(crate) fn new() -> Self {
@@ -81,7 +80,7 @@ impl Params {
     pub(crate) fn set_int(&mut self, key: &str, value: i64) {
         match self.0.iter_mut().find(|(k, _)| k.as_str() == key) {
             Some((_, v)) => *v = value,
-            None => self.0.push((VimString::from(key), value)),
+            None => self.0.push((String::from(key), value)),
         }
     }
 
@@ -124,11 +123,11 @@ pub(crate) fn is_valid_action_id(name: &str) -> bool {
 
 /// Interner mapping action names to [`ActionId`]s.
 ///
-/// Wraps vim-core's `NameRegistry`, which is append-only and idempotent, so
+/// Wraps `crate::keys::NameRegistry`, which is append-only and idempotent, so
 /// an id stays stable for the life of the process even across config reloads.
 #[derive(Debug, Default)]
 pub(crate) struct ActionNames {
-    inner: vim_core::keymap::NameRegistry,
+    inner: crate::keys::NameRegistry,
 }
 
 impl ActionNames {
@@ -176,7 +175,7 @@ pub(crate) enum RuleTarget {
     /// Hand the key back to Godot untouched.
     Native,
     /// Delegate to one of Godot's own registered editor shortcuts.
-    Shortcut(VimString),
+    Shortcut(String),
 }
 
 /// A named verb: what it is called, what it needs, and what it does.
@@ -219,7 +218,7 @@ impl std::fmt::Debug for ActionSpec {
 /// The autocomplete popup, as questions and commands.
 ///
 /// A trait rather than a concrete struct for one reason that decides it: the
-/// only real implementation holds `&mut VimSession<GodotHost>` and
+/// only real implementation holds a `Gd<CodeEdit>` and
 /// `&mut Gd<CodeEdit>`, and neither can exist under `cargo test` in a
 /// `cdylib`. Behind this seam the `godotvim.completion.*` bodies are pure
 /// decision logic over one boolean and two integers, so the trichotomy they
@@ -291,7 +290,7 @@ pub(crate) trait PanelOps {
     ) -> crate::navigation::window::WindowNavResult;
     /// Spatial cycle-focus. Returns nothing: the scene-tree walk reports its
     /// own miss by leaving focus where it was.
-    fn cycle_focus(&mut self, action: crate::effects::WindowNavAction);
+    fn cycle_focus(&mut self, action: crate::navigation::WindowNavAction);
 }
 
 impl PanelOps for Gd<Control> {
@@ -310,7 +309,7 @@ impl PanelOps for Gd<Control> {
         crate::navigation::handle_window_nav(self, direction)
     }
 
-    fn cycle_focus(&mut self, action: crate::effects::WindowNavAction) {
+    fn cycle_focus(&mut self, action: crate::navigation::WindowNavAction) {
         crate::navigation::handle_window_nav_action(self, action);
     }
 }
@@ -580,6 +579,7 @@ impl ActionRegistry {
     }
 
     /// Every registered action.
+    #[cfg(test)]
     pub(crate) fn iter(&self) -> impl Iterator<Item = (ActionId, &'static ActionSpec)> + '_ {
         self.specs
             .iter()
@@ -777,6 +777,6 @@ mod tests {
         // This is what lets an action be a mapping right-hand side:
         // `nnoremap <leader>ff <Action>(godotvim.fs.create)`.
         let id = ActionId(42);
-        assert_eq!(id.as_key().key(), vim_core::keymap::Key::Action(42));
+        assert_eq!(id.as_key().key(), crate::keys::Key::Action(42));
     }
 }

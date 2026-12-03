@@ -5,9 +5,9 @@ config_version=5
 
 [application]
 
-config/name="godot-vim smoke"
+config/name="godot-helix smoke"
 config/features=PackedStringArray("4.5")
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/godot_vim/plugin.cfg", "res://addons/smoke_probe/plugin.cfg")
+enabled=PackedStringArray("res://addons/godot_helix/plugin.cfg", "res://addons/smoke_probe/plugin.cfg")

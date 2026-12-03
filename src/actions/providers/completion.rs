@@ -133,7 +133,7 @@ pub(crate) static TRIGGER: ActionSpec = ActionSpec {
     // No capability: opening the popup is exactly what must work with none
     // up. The gate this verb used to ask, `is_code_completion_enabled()`, is
     // a CodeEdit flag the script editor never sets, so the verb has NEVER
-    // opened a popup; the keystroke fell through to vim-core's i_CTRL-@,
+    // opened a popup; the keystroke fell through to the editor,
     // which pastes the previous insert and exits Insert. The live user
     // preference is `ctx.code_complete_enabled`, a different flag on the
     // auto-trigger path, deliberately not consulted here: a manual trigger
@@ -239,7 +239,7 @@ pub(crate) static CONFIRM: ActionSpec = ActionSpec {
     host_invocable: false,
     default_consume: None,
     // The highlighted row, chosen or preselected, as Godot accepts it. A
-    // `require_selection=` from an older vimrc is read by nothing.
+    // `require_selection=` from an older config is read by nothing.
     run: |cx| {
         let replace = cx.params.int("replace", 0) != 0;
         let Some(ops) = live_popup(cx) else {
@@ -260,7 +260,7 @@ pub(crate) static DISMISS: ActionSpec = ActionSpec {
     // rule's declared policy downstream of this outcome. The shipped table
     // binds no `<Esc>`, so one press still exits Insert through the engine
     // and `handle_set_mode` cancels the popup on Normal entry; the two-stage
-    // Escape is one unflagged vimrc line:
+    // Escape is one unflagged binding:
     // `panelmap editor.completion <Esc> godotvim.completion.dismiss`.
     run: |cx| {
         let Some(ops) = live_popup(cx) else {
@@ -304,11 +304,11 @@ const ACTIONS: &[&ActionSpec] = &[&TRIGGER, &NEXT, &PREV, &CONFIRM, &DISMISS, &N
 /// No `<Esc>` row. `DISMISS` returns `Handled` now, and an elastic `<Esc>`
 /// rule would consume the press that should also leave Insert; the engine's
 /// own `SetMode(Normal)` cancels the popup on the way out (`effects/mode.rs`),
-/// so one press still does both. The two-stage Escape is one vimrc line.
+/// so one press still does both. The two-stage Escape is one binding.
 ///
 /// `<C-y>` and `<C-e>` are Vim's real popup keys: accept and close keeping
 /// the typed text (insert.txt:1399-1410). Both are claimed only while a popup
-/// is up; with none, `POPUP` misses and vim-core's `CopyCharAbove` /
+/// is up; with none, `POPUP` misses and the key goes on to the editor, like
 /// `CopyCharBelow` run exactly as before.
 const DEFAULTS: &str = "\
 panelmap editor.completion <C-n> godotvim.completion.next
@@ -334,7 +334,7 @@ mod tests {
     ///
     /// This is the characterization harness the design's P9 gate asks for. It
     /// could not be written against the old `try_handle_completion`, which
-    /// takes `&mut Gd<CodeEdit>` and `&mut VimSession<GodotHost>` — both
+    /// takes `&mut Gd<CodeEdit>` and the controller's state — both
     /// unconstructible in a `cdylib` under `cargo test`. Extracting the
     /// decision behind `CompletionOps` is what made the trichotomy testable at
     /// all, and every row below is transcribed from the shipped match arms.
@@ -548,7 +548,7 @@ mod tests {
 
     #[test]
     fn a_stale_require_selection_parameter_is_ignored() {
-        // Older vimrc lines carry `require_selection=`.
+        // Older config lines carry `require_selection=`.
         for value in [0, 1] {
             let mut params = Params::new();
             params.set_int("require_selection", value);
@@ -676,27 +676,21 @@ mod tests {
     }
 
     /// Every mode the engine has, plus "no controller".
-    fn every_mode() -> Vec<Option<vim_core::primitives::Mode>> {
-        use vim_core::primitives::{Mode, Operator, VisualType};
+    fn every_mode() -> Vec<Option<crate::types::Mode>> {
+        use crate::types::Mode;
         vec![
             None,
             Some(Mode::Normal),
+            Some(Mode::Select),
             Some(Mode::Insert),
-            Some(Mode::Replace),
-            Some(Mode::VirtualReplace),
-            Some(Mode::CommandLine),
-            Some(Mode::Visual(VisualType::Char)),
-            Some(Mode::Visual(VisualType::Line)),
-            Some(Mode::Visual(VisualType::Block)),
-            Some(Mode::Select(VisualType::Char)),
-            Some(Mode::OperatorPending(Operator::Delete)),
+            Some(Mode::Prompt),
         ]
     }
 
     #[test]
     fn the_activation_table_is_exhaustive_over_attachment_and_mode() {
         use crate::actions::surface::OverlayFacts;
-        use vim_core::primitives::Mode;
+        use crate::types::Mode;
         let overlay = EDITOR_COMPLETION.overlay.as_ref().expect("declared");
         for at_attached_editor in [false, true] {
             for mode in every_mode() {
@@ -706,11 +700,9 @@ mod tests {
                     selected_index: -1,
                     host_key: crate::actions::surface::HostKey::None,
                 };
-                let want = at_attached_editor
-                    && matches!(
-                        mode,
-                        Some(Mode::Insert | Mode::Replace | Mode::VirtualReplace)
-                    );
+                // Godot's completion popup opens only while it types,
+                // which is Insert mode.
+                let want = at_attached_editor && mode == Some(Mode::Insert);
                 assert_eq!(
                     (overlay.active)(&facts),
                     want,
@@ -727,7 +719,7 @@ mod tests {
         for (selected_index, want) in [(-1, Caps::empty()), (0, Caps::POPUP), (3, Caps::POPUP)] {
             let facts = OverlayFacts {
                 at_attached_editor: true,
-                mode: Some(vim_core::primitives::Mode::Insert),
+                mode: Some(crate::types::Mode::Insert),
                 selected_index,
                 host_key: crate::actions::surface::HostKey::None,
             };
@@ -748,7 +740,7 @@ mod tests {
     fn popup_facts(selected_index: i32) -> crate::actions::surface::OverlayFacts {
         crate::actions::surface::OverlayFacts {
             at_attached_editor: true,
-            mode: Some(vim_core::primitives::Mode::Insert),
+            mode: Some(crate::types::Mode::Insert),
             selected_index,
             host_key: crate::actions::surface::HostKey::None,
         }
@@ -778,7 +770,7 @@ mod tests {
         assert!(!path.caps.satisfies(Caps::TEXTENTRY));
     }
 
-    /// The shipped defaults plus `lines`, applied as a user vimrc.
+    /// The shipped defaults plus `lines`, applied as a user config.
     fn index_with(lines: &str) -> crate::actions::bind::BindingIndex {
         let reg = crate::actions::specs::registry();
         let mut index = crate::actions::bind::builtin_index(&reg);
@@ -787,7 +779,7 @@ mod tests {
             &mut index,
             &reg,
             lines,
-            &vim_core::keymap::MappingOwner::User,
+            &crate::keys::MappingOwner::User,
             "test",
             crate::actions::bind::Provenance::User,
             &mut diagnostics,
@@ -807,13 +799,13 @@ mod tests {
         let key = crate::actions::keys::parse_lhs(notation).expect("parses")[0];
         let probes = crate::actions::keys::Probes::from_key(key);
         let reg = crate::actions::specs::registry();
-        let claims = |_: vim_core::keymap::KeyEvent| false;
+        let claims = |_: crate::keys::KeyEvent| false;
         resolve(&ResolveInput {
             probes: &probes,
             path: &path,
             index,
             registry: &reg,
-            vim_claims: &claims,
+            editor_claims: &claims,
         })
     }
 
@@ -824,7 +816,7 @@ mod tests {
         // exactly what no rule means. The transport maps every
         // `Resolution::None` to an empty plan, and an empty plan folds to
         // `Ignore`, so the engine gets the key either way. Three `native`
-        // lines in a committed project vimrc therefore cannot suppress the
+        // lines in a committed project config therefore cannot suppress the
         // engine on <Esc>, <C-c> and <C-[>.
         use crate::actions::resolve::{dispose, Resolution, Stop};
         let index = index_with("panelmap editor.completion <C-y> native");
@@ -903,13 +895,13 @@ mod tests {
     #[test]
     fn the_overlay_is_absent_outside_an_insert_like_mode() {
         use crate::actions::surface::OverlayFacts;
-        use vim_core::primitives::{Mode, VisualType};
+        use crate::types::Mode;
         let forest = crate::actions::providers::forest();
         for mode in [
             None,
             Some(Mode::Normal),
-            Some(Mode::Visual(VisualType::Char)),
-            Some(Mode::CommandLine),
+            Some(Mode::Select),
+            Some(Mode::Prompt),
         ] {
             let facts = OverlayFacts {
                 at_attached_editor: true,
@@ -993,11 +985,11 @@ mod tests {
         for line in lines {
             // Through the real parser, not `rsplit(' ')`: a row carrying a
             // parameter would otherwise make the split read it as the id.
-            let parsed = crate::config::panelmap::parse_panel_line(line);
-            let Ok(Some(crate::config::panelmap::PanelLine::Map(map))) = parsed else {
+            let parsed = crate::actions::panelmap::parse_panel_line(line);
+            let Ok(Some(crate::actions::panelmap::PanelLine::Map(map))) = parsed else {
                 panic!("'{line}' is not a panelmap line: {parsed:?}");
             };
-            let crate::config::panelmap::TargetSpec::Action(ref id) = map.target else {
+            let crate::actions::panelmap::TargetSpec::Action(ref id) = map.target else {
                 panic!("'{line}' does not target an action");
             };
             assert!(
@@ -1012,7 +1004,7 @@ mod tests {
         // `translate_key` folds Ctrl+Space to Char('@') + CTRL. `<C-Space>`
         // also parses, to Char(' ') + CTRL, so that spelling loads cleanly and
         // never fires. Pinned against the parser itself.
-        use vim_core::keymap::{Key, KeyEvent, Modifiers};
+        use crate::keys::{Key, KeyEvent, Modifiers};
         assert_eq!(
             crate::actions::keys::parse_lhs("<C-@>").expect("parses"),
             vec![KeyEvent::new(Key::Char('@'), Modifiers::CTRL)]
@@ -1026,7 +1018,7 @@ mod tests {
 
     #[test]
     fn unmapping_a_row_that_is_no_longer_shipped_is_quiet() {
-        // Older vimrcs carry these; they must not become load errors.
+        // Older configs carry these; they must not become load errors.
         index_with(
             "panelunmap editor.completion <C-@>\n\
              panelunmap editor.completion <Tab>\n\

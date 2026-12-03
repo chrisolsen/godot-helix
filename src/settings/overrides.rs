@@ -39,7 +39,7 @@ impl OverrideNotice {
         }
         self.reported.extend(&new);
         Some(format!(
-            "GodotVim ignores this project's editor_overrides for {}. A project cannot \
+            "GodotHelix ignores this project's editor_overrides for {}. A project cannot \
              change these settings; your own Editor Settings values apply.",
             new.join(", ")
         ))
@@ -58,13 +58,14 @@ mod tests {
 
     #[test]
     fn an_override_of_another_setting_is_not_ours_to_report() {
-        let found = overridden(|name| name == "editor_overrides/plugins/GodotVim/editor/textwidth");
+        let found =
+            overridden(|name| name == "editor_overrides/plugins/GodotVim/editor/line_number_mode");
         assert!(found.is_empty());
     }
 
     #[test]
     fn a_plain_project_setting_with_the_same_path_is_not_an_override() {
-        let found = overridden(|name| name == keys::PROJECT_VIMRC);
+        let found = overridden(|name| name == keys::PROJECT_CONFIG);
         assert!(found.is_empty());
     }
 
@@ -72,21 +73,21 @@ mod tests {
     fn each_override_is_reported_once() {
         let mut notice = OverrideNotice::default();
         let message = notice
-            .update(&[keys::PROJECT_VIMRC])
+            .update(&[keys::PROJECT_CONFIG])
             .expect("first sighting");
-        assert!(message.contains(keys::PROJECT_VIMRC), "{message}");
-        assert_eq!(notice.update(&[keys::PROJECT_VIMRC]), None);
+        assert!(message.contains(keys::PROJECT_CONFIG), "{message}");
+        assert_eq!(notice.update(&[keys::PROJECT_CONFIG]), None);
     }
 
     #[test]
     fn a_new_override_is_reported_alone() {
         let mut notice = OverrideNotice::default();
-        notice.update(&[keys::PROJECT_VIMRC]);
+        notice.update(&[keys::PROJECT_CONFIG]);
         let message = notice
-            .update(&[keys::PROJECT_VIMRC, keys::SHELL_EXECUTION])
+            .update(&[keys::PROJECT_CONFIG, keys::SHELL_EXECUTION])
             .expect("a new override");
         assert!(message.contains(keys::SHELL_EXECUTION), "{message}");
-        assert!(!message.contains(keys::PROJECT_VIMRC), "{message}");
+        assert!(!message.contains(keys::PROJECT_CONFIG), "{message}");
     }
 
     #[test]

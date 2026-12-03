@@ -4,10 +4,10 @@
 use godot::classes::EditorSettings;
 use godot::prelude::*;
 
-use vim_core::keymap::KeyEvent;
+use crate::keys::KeyEvent;
 
 use super::{
-    defaults, keys, CursorSettings, FileAccessScope, InccommandMode, LineNumberMode, ProjectVimrc,
+    defaults, keys, CursorSettings, FileAccessScope, LineNumberMode, ProjectConfig,
     SettingsSnapshot, ShellExecution, StatusBarColors,
 };
 
@@ -26,37 +26,12 @@ pub(crate) fn read_all(settings: &EditorSettings) -> SettingsSnapshot {
             defaults::LOG_LEVEL_OPTIONS,
         )),
         enabled: read_bool(settings, keys::ENABLED, defaults::ENABLED),
-        scrolloff: read_int(settings, keys::SCROLLOFF, defaults::SCROLLOFF),
-        textwidth: read_int(settings, keys::TEXTWIDTH, defaults::TEXTWIDTH),
-        clipboard_enabled: read_bool(
-            settings,
-            keys::CLIPBOARD_ENABLED,
-            defaults::CLIPBOARD_ENABLED,
-        ),
-        ignorecase: read_bool(settings, keys::IGNORECASE, defaults::IGNORECASE),
-        smartcase: read_bool(settings, keys::SMARTCASE, defaults::SMARTCASE),
-        filetype_plugin: read_bool(settings, keys::FILETYPE_PLUGIN, defaults::FILETYPE_PLUGIN),
         back_as_escape: read_bool(settings, keys::BACK_AS_ESCAPE, defaults::BACK_AS_ESCAPE),
-        code_complete_enabled: read_bool(
-            settings,
-            keys::CODE_COMPLETE_ENABLED,
-            defaults::CODE_COMPLETE_ENABLED,
-        ),
         line_number_mode: read_line_number_mode(settings),
-        inccommand: read_inccommand(settings),
-        highlight_yank_duration: read_int(
-            settings,
-            keys::HIGHLIGHT_YANK_DURATION,
-            defaults::HIGHLIGHT_YANK_DURATION,
-        )
-        .max(0)
-        .min(u32::MAX as i64) as u32,
         cursor: CursorSettings {
             normal: read_color(settings, keys::CURSOR_NORMAL, defaults::cursor_normal()),
             insert: read_color(settings, keys::CURSOR_INSERT, defaults::cursor_insert()),
             visual: read_color(settings, keys::CURSOR_VISUAL, defaults::cursor_visual()),
-            replace: read_color(settings, keys::CURSOR_REPLACE, defaults::cursor_replace()),
-            operator: read_color(settings, keys::CURSOR_OPERATOR, defaults::cursor_operator()),
             command: read_color(settings, keys::CURSOR_COMMAND, defaults::cursor_command()),
             enabled: read_bool(settings, keys::CURSOR_ENABLED, defaults::CURSOR_ENABLED),
             lerp_speed: sanitize_lerp_speed(read_float(
@@ -86,11 +61,6 @@ pub(crate) fn read_all(settings: &EditorSettings) -> SettingsSnapshot {
                 keys::STATUS_BAR_VISUAL_BG,
                 defaults::status_bar_visual_bg(),
             ),
-            replace_bg: read_color(
-                settings,
-                keys::STATUS_BAR_REPLACE_BG,
-                defaults::status_bar_replace_bg(),
-            ),
             command_bg: read_color(
                 settings,
                 keys::STATUS_BAR_COMMAND_BG,
@@ -117,7 +87,7 @@ pub(crate) fn read_all(settings: &EditorSettings) -> SettingsSnapshot {
         config_file_path: read_string(settings, keys::CONFIG_FILE_PATH, defaults::CONFIG_FILE_PATH),
         shell_execution: read_shell_execution(settings),
         file_access_scope: read_file_access_scope(settings),
-        project_vimrc: read_project_vimrc(settings),
+        project_config: read_project_config(settings),
     }
 }
 
@@ -195,26 +165,6 @@ fn sanitize_lerp_speed(v: f64) -> f64 {
         defaults::CURSOR_LERP_SPEED,
     );
     defaults::CURSOR_LERP_SPEED
-}
-
-/// Read on every arm through `get_setting`, as Godot's `EDITOR_GET` does, so a
-/// project override applies at once. Quiet on a bad value, since it runs per
-/// typed character.
-pub(crate) fn code_complete_delay(settings: &EditorSettings) -> f64 {
-    if !settings.has_setting(keys::CODE_COMPLETE_DELAY) {
-        return defaults::CODE_COMPLETE_DELAY;
-    }
-    let value = settings.get_setting(keys::CODE_COMPLETE_DELAY);
-    delay_seconds(value.try_to::<f64>().ok(), value.try_to::<i64>().ok())
-}
-
-/// The setting as the float or int it holds. A Timer refuses a wait time of
-/// zero, and the Editor Settings slider stops at 0.01.
-fn delay_seconds(float: Option<f64>, int: Option<i64>) -> f64 {
-    match float.or_else(|| int.map(|i| i as f64)) {
-        Some(delay) if delay.is_finite() => delay.max(0.01),
-        _ => defaults::CODE_COMPLETE_DELAY,
-    }
 }
 
 fn read_bool(settings: &EditorSettings, key: &str, default: bool) -> bool {
@@ -316,7 +266,7 @@ fn read_passthrough_keys(settings: &EditorSettings) -> Vec<KeyEvent> {
             if token.is_empty() {
                 return None;
             }
-            match KeyEvent::from_vim_notation(token) {
+            match KeyEvent::from_notation(token) {
                 Some(key) => Some(key),
                 None => {
                     log::warn!(
@@ -329,20 +279,6 @@ fn read_passthrough_keys(settings: &EditorSettings) -> Vec<KeyEvent> {
             }
         })
         .collect()
-}
-
-fn read_inccommand(settings: &EditorSettings) -> InccommandMode {
-    read_parsed_enum(
-        settings,
-        keys::INCCOMMAND,
-        defaults::INCCOMMAND,
-        defaults::INCCOMMAND_OPTIONS,
-        |s| match s {
-            "nosplit" => Some(InccommandMode::Nosplit),
-            "off" => Some(InccommandMode::Off),
-            _ => None,
-        },
-    )
 }
 
 /// Read a string-backed enum setting, parsing via `parse` after handling
@@ -395,16 +331,16 @@ fn read_file_access_scope(settings: &EditorSettings) -> FileAccessScope {
     )
 }
 
-fn read_project_vimrc(settings: &EditorSettings) -> ProjectVimrc {
+fn read_project_config(settings: &EditorSettings) -> ProjectConfig {
     read_parsed_enum(
         settings,
-        keys::PROJECT_VIMRC,
-        defaults::PROJECT_VIMRC,
-        defaults::PROJECT_VIMRC_OPTIONS,
+        keys::PROJECT_CONFIG,
+        defaults::PROJECT_CONFIG,
+        defaults::PROJECT_CONFIG_OPTIONS,
         |s| match s {
-            "Disabled" => Some(ProjectVimrc::Disabled),
-            "Sandbox" => Some(ProjectVimrc::Sandbox),
-            "Trusted" => Some(ProjectVimrc::Trusted),
+            "Disabled" => Some(ProjectConfig::Disabled),
+            "Sandbox" => Some(ProjectConfig::Sandbox),
+            "Trusted" => Some(ProjectConfig::Trusted),
             _ => None,
         },
     )
@@ -417,7 +353,7 @@ mod tests {
     #[test]
     fn the_security_keys_and_the_config_path_ignore_project_overrides() {
         for key in [
-            keys::PROJECT_VIMRC,
+            keys::PROJECT_CONFIG,
             keys::SHELL_EXECUTION,
             keys::FILE_ACCESS_SCOPE,
             keys::CONFIG_FILE_PATH,
@@ -428,13 +364,7 @@ mod tests {
 
     #[test]
     fn every_other_setting_honours_project_overrides() {
-        for key in [
-            keys::LOG_LEVEL,
-            keys::ENABLED,
-            keys::TEXTWIDTH,
-            keys::PASSTHROUGH_KEYS,
-            keys::CODE_COMPLETE_ENABLED,
-        ] {
+        for key in [keys::LOG_LEVEL, keys::ENABLED, keys::PASSTHROUGH_KEYS] {
             assert_eq!(Source::for_key(key), Source::Effective, "{key}");
         }
     }
@@ -455,26 +385,6 @@ mod tests {
         assert_eq!(sanitize_lerp_speed(0.5), defaults::CURSOR_LERP_SPEED);
         // k < 0 makes the lerp weight negative and the cursor diverge.
         assert_eq!(sanitize_lerp_speed(-5.0), defaults::CURSOR_LERP_SPEED);
-    }
-
-    #[test]
-    fn code_complete_delay_is_seconds_with_a_floor() {
-        let fallback = defaults::CODE_COMPLETE_DELAY;
-        // (what, as a float, as an int, seconds)
-        let rows: &[(&str, Option<f64>, Option<i64>, f64)] = &[
-            ("a float", Some(0.5), None, 0.5),
-            ("an int", None, Some(2), 2.0),
-            ("the slider floor", Some(0.01), None, 0.01),
-            ("zero is clamped", Some(0.0), None, 0.01),
-            ("an int zero is clamped", None, Some(0), 0.01),
-            ("negative is clamped", Some(-1.0), None, 0.01),
-            ("NaN", Some(f64::NAN), None, fallback),
-            ("infinity", Some(f64::INFINITY), None, fallback),
-            ("neither a float nor an int", None, None, fallback),
-        ];
-        for (what, float, int, want) in rows {
-            assert_eq!(delay_seconds(*float, *int), *want, "{what}");
-        }
     }
 
     #[test]

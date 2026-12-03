@@ -56,8 +56,7 @@ impl GodotVimCore {
 
         let mut editor = editor;
 
-        // Create the VimSession by pairing the detached engine with a new
-        // GodotHost wrapping this editor. Must happen before any method
+        // Load this editor's buffer into the engine. Must happen before any method
         // that accesses host state (restore_buffer, etc.).
         if let Some(controller) = &mut self.controller {
             controller.attach_session(editor.clone());
@@ -93,7 +92,7 @@ impl GodotVimCore {
         // plugin's :setlocal lines, once per buffer. After the restore above,
         // which brings back this buffer's own options.
         if let Some(controller) = &mut self.controller {
-            let signals = crate::ftplugin::detect::read_signals(&editor);
+            let signals = crate::helix_controller::filetype::read_signals(&editor);
             controller.setup_filetype(new_id, &signals);
         }
 
@@ -114,7 +113,7 @@ impl GodotVimCore {
             let mode = self
                 .controller
                 .as_ref()
-                .map_or(vim_core::primitives::Mode::Normal, |c| c.mode());
+                .map_or(crate::types::Mode::Normal, |c| c.mode());
             self.ui.apply_settings(snapshot, mode, &mut editor);
         }
 
@@ -126,8 +125,11 @@ impl GodotVimCore {
         // (search highlights, status bar mode label, cursor shape, etc.).
         if let Some(controller) = &mut self.controller {
             let snap = controller.ui_snapshot(new_id);
-            EngineOutcome::with_snapshot(snap, crate::controller::PipelineOutcome::Passthrough)
-                .apply_ui_update(&mut self.ui, &mut editor, &mut self.caret_reconciler);
+            EngineOutcome::with_snapshot(
+                snap,
+                crate::helix_controller::PipelineOutcome::Passthrough,
+            )
+            .apply_ui_update(&mut self.ui, &mut editor, &mut self.caret_reconciler);
         }
 
         // Scrollbar instances are stable across attach/detach -- Godot does not
@@ -162,7 +164,6 @@ impl GodotVimCore {
         let Some(mut editor) = self.attached_editor.take() else {
             return;
         };
-        self.disarm_completion_delay();
 
         // Catch ANY panic after the take() so the teardown tail always runs.
         let teardown_ok = crate::safety::panic_guard(
@@ -244,26 +245,7 @@ impl GodotVimCore {
 
                 // ── Teardown operations (signal-safe: no callbacks can enqueue) ─
 
-                // Prevent stale pending keys from leaking to the next editor.
-                if let Some(timer) = &mut self.mapping_timer {
-                    timer.stop();
-                }
-
-                // Resolve pending mapping keys BEFORE forcing Normal mode. Order matters:
-                // a pending `j` (first key of `jk`->`<Esc>` in Insert mode) would be
-                // misinterpreted as a Normal-mode motion if we forced Normal first.
-                //
-                // Re-validate after resolution because the keystroke pipeline dispatches
-                // effects that could theoretically free the editor (tab-close race).
                 if let Some(controller) = &mut self.controller {
-                    controller.resolve_mapping_timeout(&mut editor);
-
-                    if !editor.is_instance_valid() {
-                        log::warn!("detach: editor freed during mapping timeout resolution");
-                        controller.clear_multi_cursor_on_detach();
-                        return false;
-                    }
-
                     // Exit non-Normal mode via the engine pipeline. This ensures
                     // macro recording captures the Esc, visual marks (</>),
                     // LastVisualInfo, insert-stop marks (^), and EndUndo effects
@@ -302,7 +284,7 @@ impl GodotVimCore {
         if still_valid {
             self.ui.detach(&mut editor);
             if let Some(controller) = &mut self.controller {
-                // Decompose the session: drop the GodotHost, reclaim the engine
+                // Park this buffer's engine state
                 // for re-use on the next attach.
                 controller.save_buffer_engine_state(editor.instance_id(), &editor);
             }
@@ -326,7 +308,7 @@ impl GodotVimCore {
 /// so `>`, `<`, and auto-indent match the editor's actual behavior.
 pub(super) fn sync_indent_from_editor(
     editor: &Gd<CodeEdit>,
-    controller: &mut crate::controller::VimController,
+    controller: &mut crate::helix_controller::HelixController,
 ) {
     let use_spaces = editor.is_indent_using_spaces();
     let indent_size = editor.safe_indent_size();
@@ -346,10 +328,10 @@ pub(super) fn sync_indent_from_editor(
 /// Settings-event variant of [`sync_indent_from_editor`]: writes the engine
 /// only when the CodeEdit's indent moved since the last sync, so a `:set ts`,
 /// `sw` or `et` survives unrelated EditorSettings events. See
-/// [`VimController::sync_indent_if_changed`](crate::controller::VimController::sync_indent_if_changed).
+/// [`HelixController::sync_indent_if_changed`](crate::helix_controller::HelixController::sync_indent_if_changed).
 pub(super) fn resync_indent_from_editor(
     editor: &Gd<CodeEdit>,
-    controller: &mut crate::controller::VimController,
+    controller: &mut crate::helix_controller::HelixController,
 ) {
     let use_spaces = editor.is_indent_using_spaces();
     let indent_size = editor.safe_indent_size();

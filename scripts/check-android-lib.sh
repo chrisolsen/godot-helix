@@ -3,7 +3,7 @@
 # Check Android builds of the library before they ship:
 #
 #   READELF=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf \
-#     ./scripts/check-android-lib.sh libgodot_vim.android.arm64.so ...
+#     ./scripts/check-android-lib.sh libgodot_helix.android.arm64.so ...
 #
 # Every LOAD segment aligned to 16 KB or more (devices with 16 KB pages
 # refuse less), NEEDED only libc.so, libm.so and libdl.so (nothing the editor

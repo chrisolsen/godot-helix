@@ -1,28 +1,8 @@
-//! Test infrastructure for the bridge layer. Provides `MockTextEdit` (a pure-Rust
-//! stand-in for Godot's CodeEdit), `MockHost` (vim-core's engine on top of it,
-//! through the production dispatch), and integration tests that verify effect
-//! handlers produce correct text/cursor/selection state without Godot runtime.
+//! Test infrastructure: `MockTextEdit`, a pure-Rust stand-in for Godot's
+//! `CodeEdit`, for testing the editor mirror without the Godot runtime.
 
+// A full model of `CodeEdit` (undo groups, folds, wrap, the viewport);
+// the mirror tests use only part of it.
 #[cfg(test)]
-mod mock_text_edit;
-
-#[cfg(test)]
-mod mock_host;
-
-#[cfg(test)]
-mod bridge_tests;
-
-#[cfg(test)]
-mod cmdline_judge_tests;
-
-#[cfg(test)]
-mod history_tests;
-
-#[cfg(test)]
-mod undo_rules_tests;
-
-#[cfg(test)]
-mod undo_trace_tests;
-
-#[cfg(test)]
-pub(crate) use mock_text_edit::MockTextEdit;
+#[allow(dead_code)]
+pub(crate) mod mock_text_edit;

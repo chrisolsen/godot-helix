@@ -27,7 +27,7 @@
 //! - **Multi-key LHSs are rejected at registration on editor-reachable
 //!   surfaces** ([`super::bind::BindingIndex::try_insert`]), so the shell
 //!   plane can never hold a pending prefix while the sampled leaf is the
-//!   script editor. `<C-w>s`, `gg`, `gU` and `gv` stay vim-core's.
+//!   script editor. `<C-w>s`, `gg` and `space f` stay the editor's.
 //!
 //! The resolution rules, in order (§5.10):
 //!
@@ -36,7 +36,7 @@
 //!    miss.** This is why `g` then `o` still reaches a `Tree`'s type-to-search
 //!    when nothing reserves `g`.
 //! 2. Key **is** reserved, or `pending` is non-empty: push (capped at
-//!    [`MAX_KEY_SEQUENCE_LEN`], deliberately the same cap vim-core applies so
+//!    [`MAX_KEY_SEQUENCE_LEN`], the same cap the key parser applies so
 //!    the two planes cannot disagree), then `lookup(&pending)`.
 //!    - `ExactOnly` → run it, clear `pending`.
 //!    - `Prefix { .. }` → consume, buffer, arm the shell timer.
@@ -47,7 +47,7 @@
 //!
 //! See `DESIGN-rebindable-nav.md` (design notes, kept outside this repo) §5.10 and the `P8` block in §10.
 
-use vim_core::keymap::{KeyEvent, TrieLookup, MAX_KEY_SEQUENCE_LEN};
+use crate::keys::{KeyEvent, TrieLookup, MAX_KEY_SEQUENCE_LEN};
 
 use super::action::ActionRegistry;
 use super::bind::BindingIndex;
@@ -176,7 +176,7 @@ impl Pending {
     /// not swallow a character a sealed filter box is entitled to.
     ///
     /// One stage of the model is deliberately **absent**: the S6 arbitration
-    /// seam (`vim_claims`) is never consulted, so `input.vim_claims` goes
+    /// seam (`editor_claims`) is never consulted, so `input.editor_claims` goes
     /// unread on this path. That is sound only because a multi-key LHS is
     /// rejected at registration on every editor-reachable surface, which makes
     /// "a reservation exists on a surface that yields to the engine"
@@ -414,7 +414,7 @@ pub(crate) fn path_reserves(index: &BindingIndex, path: &SurfacePath) -> Option<
 
 /// Where the shell timer's `timeoutlen` comes from, in priority order.
 ///
-/// `from_engine` is `VimController::timeoutlen()`, which delegates to
+/// `from_engine` is `HelixController::timeoutlen()`, which reads
 /// `engine()` and is therefore available in both `Attached` and `Detached`
 /// controller phases — but **not** when there is no controller at all, which
 /// is every moment between `exit_tree` and the next `enter_tree`, and any
@@ -449,7 +449,7 @@ mod tests {
     use crate::actions::resolve::{dispose, CandidateTarget, Disposition};
     use crate::actions::specs;
     use crate::actions::surface::Anchor;
-    use vim_core::keymap::{Key as VimKey, MappingOwner, Modifiers};
+    use crate::keys::{Key as VimKey, MappingOwner, Modifiers};
 
     const NEVER: &dyn Fn(KeyEvent) -> bool = &|_| false;
 
@@ -487,7 +487,7 @@ mod tests {
     }
 
     /// An index carrying the shipped defaults plus `lines`, which are written
-    /// in exactly the syntax a user would type into a vimrc.
+    /// in exactly the syntax a user would put into a config.
     fn index_with(lines: &str) -> BindingIndex {
         let mut index = builtin_index(&registry());
         let mut diagnostics = Vec::new();
@@ -547,7 +547,7 @@ mod tests {
                 path,
                 index,
                 registry,
-                vim_claims: NEVER,
+                editor_claims: NEVER,
             },
             is_echo,
         )
@@ -1125,7 +1125,7 @@ mod tests {
     // ── The cap ──────────────────────────────────────────────────────
 
     #[test]
-    fn the_buffer_is_capped_at_the_vim_core_maximum() {
+    fn the_buffer_is_capped_at_the_key_sequence_maximum() {
         // Reached by hand rather than through the parser, which rejects a
         // 9-key LHS: what this pins is that the buffer cannot grow without
         // bound at the OS key-repeat rate.

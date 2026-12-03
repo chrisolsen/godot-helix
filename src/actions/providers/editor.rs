@@ -8,7 +8,7 @@
 //!
 //! # Why `editor.insert` is written as a negation
 //!
-//! `vim_core::primitives::Mode` is `#[non_exhaustive]`. Two positive
+//! `crate::types::Mode` is `#[non_exhaustive]`. Two positive
 //! enumerations over it cannot be shown total: a future variant would match
 //! *neither* editor surface, fall through to `foreign` — a `Barrier` — and
 //! leak Ctrl+hjkl into the script editor. Written as a complement within
@@ -16,22 +16,19 @@
 //! `A ∧ ¬P`) rather than a test. The test exists anyway, so that a future edit
 //! to either probe fails the suite instead of a user's Ctrl+H.
 
-use vim_core::primitives::Mode;
+use crate::types::Mode;
 
 use crate::actions::caps::Caps;
 use crate::actions::surface::{Anchor, Seal, SurfaceSpec};
 
 use super::Provider;
 
-/// The modes in which panel navigation wins over the engine.
-///
-/// Verbatim from `src/plugin/input.rs`. `Select` is deliberately
-/// **excluded**: it is insert-like, so Ctrl+H/J/K/L must reach the engine.
+/// The modes in which panel navigation wins over the engine: Helix binds
+/// nothing to Ctrl+H/J/K/L in Normal or Select mode. In Insert mode and in
+/// a prompt they are editing keys (Ctrl+H is backspace), so they reach the
+/// engine.
 const fn is_nav_mode(mode: Mode) -> bool {
-    matches!(
-        mode,
-        Mode::Normal | Mode::Visual(_) | Mode::OperatorPending(_)
-    )
+    !mode.is_text_entry()
 }
 
 pub(crate) static EDITOR_NAV: SurfaceSpec = SurfaceSpec {
@@ -97,7 +94,6 @@ mod tests {
     use super::*;
     use crate::actions::surface::fixtures::*;
     use crate::actions::surface::FocusChain;
-    use vim_core::primitives::{Operator, VisualType};
 
     const ATTACHED: i64 = 7;
 
@@ -110,37 +106,13 @@ mod tests {
         }
     }
 
-    /// Every `Mode` variant this vim-core version has, with one payload per
-    /// payload-carrying variant. Pinned to the version: a new variant does not
-    /// appear here automatically, which is exactly why the probes are written
-    /// as complements rather than trusting this list to be complete.
     fn every_mode() -> Vec<Mode> {
-        let mut modes = vec![
-            Mode::Normal,
-            Mode::Insert,
-            Mode::Replace,
-            Mode::VirtualReplace,
-            Mode::CommandLine,
-        ];
-        for vt in [VisualType::Char, VisualType::Line, VisualType::Block] {
-            modes.push(Mode::Visual(vt));
-            modes.push(Mode::Select(vt));
-        }
-        for op in [Operator::Delete, Operator::Change, Operator::Yank] {
-            modes.push(Mode::OperatorPending(op));
-        }
-        modes
+        vec![Mode::Normal, Mode::Select, Mode::Insert, Mode::Prompt]
     }
 
     #[test]
     fn navigation_modes_anchor_at_editor_nav() {
-        for mode in [
-            Mode::Normal,
-            Mode::Visual(VisualType::Char),
-            Mode::Visual(VisualType::Line),
-            Mode::Visual(VisualType::Block),
-            Mode::OperatorPending(Operator::Delete),
-        ] {
+        for mode in [Mode::Normal, Mode::Select] {
             assert_eq!(
                 (EDITOR_NAV.probe)(&editor(Some(mode))),
                 Some(Anchor::Node(0)),
@@ -151,34 +123,15 @@ mod tests {
     }
 
     #[test]
-    fn insert_like_modes_anchor_at_the_barrier() {
-        for mode in [
-            Mode::Insert,
-            Mode::Replace,
-            Mode::VirtualReplace,
-            Mode::CommandLine,
-            Mode::Select(VisualType::Char),
-        ] {
+    fn text_entry_modes_anchor_at_the_barrier() {
+        // Insert mode and an open prompt: Ctrl+H is backspace there.
+        for mode in [Mode::Insert, Mode::Prompt] {
             assert_eq!(
                 (EDITOR_INSERT.probe)(&editor(Some(mode))),
                 Some(Anchor::Node(0)),
                 "{mode:?}"
             );
             assert_eq!((EDITOR_NAV.probe)(&editor(Some(mode))), None, "{mode:?}");
-        }
-    }
-
-    #[test]
-    fn select_mode_is_insert_like() {
-        // Called out on its own because it is the one that reads wrong: Select
-        // is a *visual* mode in Vim's taxonomy but typing replaces the
-        // selection, so Ctrl+H must reach the engine. input.rs says so
-        // in a comment; here it is a test.
-        for vt in [VisualType::Char, VisualType::Line, VisualType::Block] {
-            assert_eq!(
-                (EDITOR_INSERT.probe)(&editor(Some(Mode::Select(vt)))),
-                Some(Anchor::Node(0))
-            );
         }
     }
 

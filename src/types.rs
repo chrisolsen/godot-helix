@@ -1,16 +1,5 @@
-//! Leaf-level types shared across modules.
-//!
-//! These types live at the bottom of the dependency graph so that `bridge`,
-//! `state`, `ui`, `effects`, and `controller` can all import them without
-//! creating circular dependencies. Each type exists to replace a primitive
-//! (bool, tuple, Option pair) with a named, mis-use-resistant alternative.
-
-use vim_core::primitives::{CommandLinePrompt, CursorStyle, Direction, Mode};
-use vim_core::VimString;
-
-// ─────────────────────────────────────────────────────────────────────────────
-// ForceOverride
-// ─────────────────────────────────────────────────────────────────────────────
+//! Small shared types: coordinates, the mode as the UI sees it, and the
+//! snapshot the controller hands the UI after every key.
 
 /// Boolean-replacement for the Vim `!` modifier.
 ///
@@ -63,150 +52,8 @@ impl CharLineCol {
     }
 }
 
-/// Engine-facing `(line, col)` where columns count grapheme clusters.
-///
-/// This is the unit vim-core's `Document` trait speaks. See [`CharLineCol`]
-/// for the Godot-facing counterpart. The two types are intentionally
-/// incompatible to force explicit conversion at the bridge boundary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct GraphemeLineCol {
-    pub(crate) line: i32,
-    pub(crate) col: i32,
-}
-
-impl GraphemeLineCol {
-    #[inline]
-    #[must_use]
-    pub(crate) const fn new(line: i32, col: i32) -> Self {
-        Self { line, col }
-    }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // PixelPos
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Screen-pixel coordinate for cursor overlay positioning.
-///
-/// Named fields prevent the x/y swap bugs that anonymous `(i32, i32)` tuples
-/// invited in the `corrected_col_x` -> overlay rendering pipeline.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct PixelPos {
-    pub(crate) x: i32,
-    pub(crate) y: i32,
-}
-
-impl PixelPos {
-    #[must_use]
-    pub(crate) const fn new(x: i32, y: i32) -> Self {
-        Self { x, y }
-    }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MatchRange
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Start/end range in [`CharLineCol`] coordinates for substitute preview
-/// (`:s` inccommand) and vimdebug range highlighting.
-///
-/// The optional `replacement` field carries the post-substitution text for
-/// live `:s` preview (inccommand). Vimdebug ranges leave it `None`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct MatchRange {
-    pub(crate) start: CharLineCol,
-    pub(crate) end: CharLineCol,
-    /// The replacement text that would be produced by `:s`. `None` for
-    /// vimdebug range highlights and other non-substitute uses.
-    pub(crate) replacement: Option<VimString>,
-}
-
-impl MatchRange {
-    #[must_use]
-    #[allow(dead_code)] // Used by vimdebug range annotation; currently disabled in new pipeline.
-    pub(crate) const fn new(start: CharLineCol, end: CharLineCol) -> Self {
-        Self {
-            start,
-            end,
-            replacement: None,
-        }
-    }
-
-    #[must_use]
-    pub(crate) fn with_replacement(
-        start: CharLineCol,
-        end: CharLineCol,
-        replacement: VimString,
-    ) -> Self {
-        Self {
-            start,
-            end,
-            replacement: Some(replacement),
-        }
-    }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// HighlightYank
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Payload for the brief flash animation on yanked text.
-/// Bundles the range with its duration so the UI layer can start the
-/// animation without querying any additional state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct HighlightYank {
-    pub(crate) start: CharLineCol,
-    pub(crate) end: CharLineCol,
-    pub(crate) duration_ms: u32,
-    pub(crate) shape: vim_core::primitives::SelectionShape,
-}
-
-impl HighlightYank {
-    #[must_use]
-    pub(crate) const fn new(
-        start: CharLineCol,
-        end: CharLineCol,
-        duration_ms: u32,
-        shape: vim_core::primitives::SelectionShape,
-    ) -> Self {
-        Self {
-            start,
-            end,
-            duration_ms,
-            shape,
-        }
-    }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// RemapPolicy
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Controls whether `:norm` recursively expands mappings (`:norm`) or
-/// executes keys literally (`:norm!`).
-///
-/// A bare `bool remap` parameter is ambiguous at call sites -- "remap: true"
-/// could mean "should remap" or "was already remapped."
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RemapPolicy {
-    /// `:norm` — recursively expand mappings during execution.
-    Remap,
-    /// `:norm!` — execute keys literally without mapping expansion.
-    NoRemap,
-}
-
-impl From<bool> for RemapPolicy {
-    fn from(remap: bool) -> Self {
-        if remap {
-            Self::Remap
-        } else {
-            Self::NoRemap
-        }
-    }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// StatusMessage
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Tri-state status bar message that makes the illegal state unrepresentable.
@@ -219,9 +66,9 @@ pub(crate) enum StatusMessage {
     #[default]
     None,
     /// e.g. "3 lines yanked" -- rendered in default color.
-    Info(VimString),
-    /// e.g. "E486: Pattern not found" -- rendered in red.
-    Error(VimString),
+    Info(String),
+    /// e.g. "Pattern not found" -- rendered in red.
+    Error(String),
 }
 
 impl StatusMessage {
@@ -246,133 +93,95 @@ impl StatusMessage {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// UiSnapshot and sub-structs -- data contract between controller and UI
+// Mode and cursor style
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Command-line prompt, input buffer, and cursor position for the status bar.
-#[derive(Debug, Clone)]
+/// The editing mode, as the UI and key routing see it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Mode {
+    Normal,
+    Select,
+    Insert,
+    /// A `:`, search or other prompt is open.
+    Prompt,
+}
+
+impl Mode {
+    /// Helix's status-line name.
+    #[must_use]
+    pub(crate) const fn short_name(self) -> &'static str {
+        match self {
+            Self::Normal | Self::Prompt => "NOR",
+            Self::Select => "SEL",
+            Self::Insert => "INS",
+        }
+    }
+
+    /// Modes where keys are text, so panel shortcuts must not take them.
+    #[must_use]
+    pub(crate) const fn is_text_entry(self) -> bool {
+        matches!(self, Self::Insert | Self::Prompt)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CursorShape {
+    Block,
+    VerticalBar,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CursorStyle {
+    pub(crate) shape: CursorShape,
+    pub(crate) blink: bool,
+}
+
+impl CursorStyle {
+    #[must_use]
+    pub(crate) const fn for_mode(mode: Mode) -> Self {
+        match mode {
+            Mode::Normal | Mode::Select => Self {
+                shape: CursorShape::Block,
+                blink: false,
+            },
+            Mode::Insert | Mode::Prompt => Self {
+                shape: CursorShape::VerticalBar,
+                blink: true,
+            },
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UiSnapshot -- data contract between controller and UI
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// An open prompt, for the status bar.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct CommandLineState {
-    /// `None` when not in command-line mode; otherwise Ex / SearchForward / SearchBackward.
-    pub(crate) prompt: Option<CommandLinePrompt>,
-    pub(crate) input: VimString,
+    /// `:`, `search:`, `select:` and the like.
+    pub(crate) label: String,
+    pub(crate) input: String,
     /// Char offset within `input` (not byte offset).
     pub(crate) cursor: usize,
 }
 
-/// Diagnostic overlay state for `:vimdebug`.
-///
-/// Sum type replacing four `Option` fields. The previous struct had 16
-/// representable combinations (`2^4`) but only three were legal: all `None`
-/// (inactive), provenance+effects+range without step (watch mode), or all
-/// four populated (step mode). This enum collapses to exactly those three.
-#[derive(Debug, Clone, Default)]
-pub(crate) enum VimdebugSnapshot {
-    /// No vimdebug session active. All display annotations suppressed.
-    #[default]
-    Inactive,
-    /// `:vimdebug watch` — status bar shows provenance and effect summary.
-    Watch {
-        provenance: VimString,
-        effects: VimString,
-        range: Option<MatchRange>,
-    },
-    /// `:vimdebug step` — additionally shows step navigation status line.
-    Step {
-        provenance: VimString,
-        effects: VimString,
-        range: Option<MatchRange>,
-        step_status: VimString,
-    },
-}
-
-impl VimdebugSnapshot {
-    /// Whether any vimdebug annotations should be displayed.
-    #[must_use]
-    pub(crate) const fn is_active(&self) -> bool {
-        !matches!(self, Self::Inactive)
-    }
-
-    /// Provenance string (e.g. "dd", "ciw") if vimdebug is active.
-    #[must_use]
-    pub(crate) fn provenance(&self) -> Option<&str> {
-        match self {
-            Self::Inactive => None,
-            Self::Watch { provenance, .. } | Self::Step { provenance, .. } => {
-                Some(provenance.as_str())
-            }
-        }
-    }
-
-    /// Effect summary string if vimdebug is active.
-    #[must_use]
-    pub(crate) fn effects(&self) -> Option<&str> {
-        match self {
-            Self::Inactive => None,
-            Self::Watch { effects, .. } | Self::Step { effects, .. } => Some(effects.as_str()),
-        }
-    }
-
-    /// Highlighted range (substitute preview or vimdebug range) if present.
-    #[must_use]
-    pub(crate) fn range(&self) -> Option<&MatchRange> {
-        match self {
-            Self::Inactive => None,
-            Self::Watch { range, .. } | Self::Step { range, .. } => range.as_ref(),
-        }
-    }
-
-    /// Step navigation status line, only present in step mode.
-    #[must_use]
-    pub(crate) fn step_status(&self) -> Option<&str> {
-        match self {
-            Self::Step { step_status, .. } => Some(step_status.as_str()),
-            _ => None,
-        }
-    }
-}
-
-/// Immutable snapshot of engine state, built once per keystroke by the
-/// controller and consumed by the UI coordinator.
-///
-/// This is the sole data contract between controller and UI -- the UI layer
-/// never touches engine internals directly. All fields are pre-converted to
-/// display-ready types (CharLineCol, VimString, etc.).
+/// Engine state for the UI, built once per keystroke by the controller.
 #[derive(Debug)]
 pub(crate) struct UiSnapshot {
     pub(crate) mode: Mode,
     pub(crate) cursor_style: CursorStyle,
     pub(crate) message: StatusMessage,
-    pub(crate) cmdline: CommandLineState,
-    /// Register character being recorded (e.g. 'q'), or `None`.
+    /// `Some` while a prompt is open.
+    pub(crate) cmdline: Option<CommandLineState>,
+    /// Register a macro is being recorded into.
     pub(crate) recording_register: Option<char>,
-    pub(crate) search_pattern: Option<(VimString, Direction)>,
-    /// `false` after `:noh` (highlights suppressed but pattern retained);
-    /// `true` after any new search.
-    pub(crate) hlsearch_enabled: bool,
-    /// Engine head in visual mode. Godot's caret sits at the exclusive
-    /// selection end, so the cursor overlay needs the engine's actual head
-    /// position to render correctly.
+    /// Where the block cursor goes when Godot's caret is elsewhere: the
+    /// caret sits at a forward selection's exclusive end, the block on the
+    /// char before it.
     pub(crate) visual_head: Option<CharLineCol>,
-    pub(crate) pending_keys: VimString,
-    /// Showcmd string (e.g. "3d", "ci") combining parser and mapping state.
-    pub(crate) pending_command: VimString,
-    /// `Some(vec)` = update/clear the inccommand overlay; `None` = no change.
-    pub(crate) substitute_preview: Option<Vec<MatchRange>>,
-    pub(crate) vimdebug: VimdebugSnapshot,
-    pub(crate) highlight_yank: Option<HighlightYank>,
-    /// Block visual selection geometry for the overlay. `Some` when in visual
-    /// block mode with an active selection; `None` otherwise.
-    pub(crate) block_visual: Option<BlockVisualGeometry>,
-    /// Number of active cursors (1 = single cursor, >1 = multi-cursor active).
+    /// Keys of an unfinished command, such as `g` or `space w`.
+    pub(crate) pending_keys: String,
+    /// Number of selections.
     pub(crate) cursor_count: usize,
-}
-
-/// Logical geometry for a block (rectangular) visual selection, used by
-/// the block visual overlay to render colored rectangles.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct BlockVisualGeometry {
-    pub(crate) anchor_line: i32,
-    pub(crate) anchor_col: i32,
-    pub(crate) head_line: i32,
-    pub(crate) head_col: i32,
 }

@@ -10,7 +10,7 @@
 //! Two tiers live here, both pure string builders over the plane:
 //!
 //! - [`list_report`] — every live rule, grouped by surface in forest order,
-//!   in the exact syntax a user would type back into a vimrc.
+//!   in the exact syntax a user would put back into a config.
 //! - [`explain_report`] — one key, resolved: the sampled chain, the surface
 //!   stack, which probe matched, which rule won and on which surface, which
 //!   gate fired if none did, and what the consumption policy would do with
@@ -26,7 +26,7 @@
 
 use std::fmt::Write as _;
 
-use vim_core::keymap::{KeyEvent, MappingOwner};
+use crate::keys::{KeyEvent, MappingOwner};
 
 use super::action::{ActionRegistry, RuleTarget};
 use super::bind::{BindingIndex, Consumption, PanelDiagnostic, Repeat, Rule};
@@ -37,7 +37,7 @@ use super::surface::{Anchor, FocusChain, Seal, SurfacePath};
 /// Render one rule the way a user would write it.
 ///
 /// Round-trippable on purpose: the listing is not a pretty-printer, it is the
-/// text you paste into a vimrc to reproduce what you are looking at. That is
+/// text that reproduces what you are looking at. That is
 /// the same anti-drift device the provider defaults use — one grammar, one
 /// parser, one spelling.
 pub(crate) fn render_rule(rule: &Rule, registry: &ActionRegistry) -> String {
@@ -57,7 +57,7 @@ pub(crate) fn render_rule(rule: &Rule, registry: &ActionRegistry) -> String {
     if rule.nowait {
         out.push_str(" <nowait>");
     }
-    let lhs: String = rule.lhs.iter().map(KeyEvent::to_vim_notation).collect();
+    let lhs: String = rule.lhs.iter().map(|k| k.to_notation()).collect();
     let target = match &rule.target {
         RuleTarget::Action(id) => registry
             .name_of(*id)
@@ -78,7 +78,6 @@ fn owner_label(owner: &MappingOwner) -> String {
     match owner {
         MappingOwner::Host(tag) => tag.to_string(),
         MappingOwner::User => "user".to_string(),
-        other => format!("{other:?}"),
     }
 }
 
@@ -90,7 +89,7 @@ fn owner_label(owner: &MappingOwner) -> String {
 /// hash iteration. The introspector's golden snapshots depend on that, and so
 /// does a user diffing two runs.
 ///
-/// `diagnostics` is the residue of `bind::apply_text` over the vimrc. It is a
+/// `diagnostics` is the residue of `bind::apply_text` over the config. It is a
 /// parameter rather than something read off the index because a rejected line
 /// installs nothing — there is no rule to hang it on, which is precisely why
 /// it was invisible: the only other place it went was a `log::warn!`, and the
@@ -143,12 +142,12 @@ pub(crate) fn list_report(
         for key in index.reservations(surface) {
             let sequences: Vec<String> = index
                 .sequences_from(surface, key)
-                .map(|rule| rule.lhs.iter().map(KeyEvent::to_vim_notation).collect())
+                .map(|rule| rule.lhs.iter().map(|k| k.to_notation()).collect())
                 .collect();
             let _ = writeln!(
                 out,
                 "  reserves {}    (consumed bare on {surface}, then waits timeoutlen for: {})",
-                key.to_vim_notation(),
+                key.to_notation(),
                 sequences.join(", ")
             );
         }
@@ -180,7 +179,7 @@ pub(crate) fn explain_report(
     overlay: Option<&SurfacePath>,
     index: &BindingIndex,
     registry: &ActionRegistry,
-    vim_claims: &dyn Fn(KeyEvent) -> bool,
+    editor_claims: &dyn Fn(KeyEvent) -> bool,
 ) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "--- panelmap {lhs} ---");
@@ -248,7 +247,7 @@ pub(crate) fn explain_report(
     // walk, because it hedges the probe list and not any one path.
     let probe_list: Vec<String> = probes
         .iter()
-        .map(|probe| probe.to_vim_notation().into_owned())
+        .map(|probe| probe.to_notation().into_owned())
         .collect();
     let _ = writeln!(
         out,
@@ -257,7 +256,7 @@ pub(crate) fn explain_report(
         probe_list.join(", ")
     );
 
-    explain_on_path(&mut out, path, &probes, index, registry, vim_claims);
+    explain_on_path(&mut out, path, &probes, index, registry, editor_claims);
 
     // ── The counterfactual overlay ───────────────────────────────────
     //
@@ -280,13 +279,20 @@ pub(crate) fn explain_report(
             "overlay '{id}' ({when}) is not on the path this report sampled, and it cannot be \
              while the command line has focus. This is how the key would resolve if it were:"
         );
-        explain_on_path(&mut out, overlay_path, &probes, index, registry, vim_claims);
+        explain_on_path(
+            &mut out,
+            overlay_path,
+            &probes,
+            index,
+            registry,
+            editor_claims,
+        );
         let _ = writeln!(
             out,
             "A key no rule here claims goes to Godot's own popup actions first (Editor \
              Settings > Shortcuts: ui_text_completion_accept, ui_text_completion_replace, \
              ui_text_completion_query, ui_up, ui_down, ui_page_up, ui_page_down, \
-             ui_text_caret_line_end), then to the vim engine."
+             ui_text_caret_line_end), then to the Helix keymap."
         );
     }
     out
@@ -301,7 +307,7 @@ fn explain_on_path(
     probes: &Probes,
     index: &BindingIndex,
     registry: &ActionRegistry,
-    vim_claims: &dyn Fn(KeyEvent) -> bool,
+    editor_claims: &dyn Fn(KeyEvent) -> bool,
 ) {
     // ── What is above me ─────────────────────────────────────────────
     let _ = writeln!(
@@ -333,13 +339,13 @@ fn explain_on_path(
                 any = true;
                 let sequences: Vec<String> = index
                     .sequences_from(surface, probe)
-                    .map(|rule| rule.lhs.iter().map(KeyEvent::to_vim_notation).collect())
+                    .map(|rule| rule.lhs.iter().map(|k| k.to_notation()).collect())
                     .collect();
                 let _ = writeln!(
                     out,
                     "  {surface}: RESERVED — {} is consumed bare here and the plugin waits \
                      timeoutlen for: {}",
-                    probe.to_vim_notation(),
+                    probe.to_notation(),
                     sequences.join(", ")
                 );
             }
@@ -376,7 +382,7 @@ fn explain_on_path(
                 out,
                 "  {surface}: {} via {} -> {verdict}",
                 render_rule(rule, registry),
-                probe.to_vim_notation()
+                probe.to_notation()
             );
         }
         if !any {
@@ -399,12 +405,12 @@ fn explain_on_path(
                 .filter(|rule| {
                     rule.physical
                         && rule.lhs.len() == 1
-                        && matches!(rule.lhs[0].key(), vim_core::keymap::Key::Char(_))
+                        && matches!(rule.lhs[0].key(), crate::keys::Key::Char(_))
                 })
                 .map(|rule| {
                     format!(
                         "{} -> {}",
-                        rule.lhs[0].to_vim_notation(),
+                        rule.lhs[0].to_notation(),
                         match &rule.target {
                             RuleTarget::Action(id) => registry
                                 .name_of(*id)
@@ -433,14 +439,14 @@ fn explain_on_path(
         path,
         index,
         registry,
-        vim_claims,
+        editor_claims,
     });
     match resolution {
         Resolution::Run {
             matched,
             candidates,
         } => {
-            let _ = writeln!(out, "matched: {}", matched.to_vim_notation());
+            let _ = writeln!(out, "matched: {}", matched.to_notation());
             for candidate in &candidates {
                 let name = match &candidate.target {
                     CandidateTarget::Action(_, spec) => spec.id.to_string(),
@@ -456,7 +462,7 @@ fn explain_on_path(
                         "consumed only if the action accepts (elastic); otherwise Godot gets the key"
                     }
                     Consumption::Handoff => {
-                        "not consumed, and the vim engine is skipped, so the editor's own \
+                        "not consumed, and the editor is skipped, so the editor's own \
                          handling gets this key (handoff)"
                     }
                 };
@@ -496,9 +502,9 @@ fn explain_stop(stop: Stop) -> String {
              continue to the parent surface."
         ),
         Stop::Yielded(key) => format!(
-            "the script editor has focus and the Vim engine claims {} — your own `:map` wins. \
-             Remove the mapping, or bind the panel action to a different chord.",
-            key.to_vim_notation()
+            "the script editor has focus and the Helix keymap claims {}. \
+             Bind the panel action to a different chord.",
+            key.to_notation()
         ),
         Stop::Exhausted => "no surface on the stack binds this key, or every candidate was \
              gated out by a missing capability (see above)."
@@ -515,7 +521,7 @@ mod tests {
     use crate::actions::providers;
     use crate::actions::specs;
     use crate::actions::surface::fixtures::{code_edit, id, line_edit, plain, tree};
-    use vim_core::keymap::{Key as VimKey, Modifiers};
+    use crate::keys::{Key as VimKey, Modifiers};
 
     /// The whole shipped registry — `specs::SHIPPED` **plus** every
     /// `Provider::actions` table. Looping `SHIPPED` alone here would leave a
@@ -547,7 +553,7 @@ mod tests {
             .forest()
             .overlay(&crate::actions::surface::OverlayFacts {
                 at_attached_editor: true,
-                mode: Some(vim_core::primitives::Mode::Insert),
+                mode: Some(crate::types::Mode::Insert),
                 selected_index: 0,
                 host_key: crate::actions::surface::HostKey::None,
             })
@@ -638,7 +644,7 @@ mod tests {
         }
     }
 
-    fn editor_chain(mode: Option<vim_core::primitives::Mode>) -> FocusChain {
+    fn editor_chain(mode: Option<crate::types::Mode>) -> FocusChain {
         FocusChain {
             nodes: vec![code_edit(7), plain("CodeTextEditor", 8)],
             attached_editor: Some(id(7)),
@@ -718,7 +724,7 @@ panel  (parent: -, seal: Open)
         let index = builtin_index(&reg);
         for rule in index.rules() {
             let line = render_rule(rule, &reg);
-            let parsed = crate::config::panelmap::parse_panel_line(&line);
+            let parsed = crate::actions::panelmap::parse_panel_line(&line);
             assert!(parsed.is_ok(), "'{line}' does not parse back: {parsed:?}");
         }
     }
@@ -773,18 +779,18 @@ panel  (parent: -, seal: Open)
     fn it_names_the_arbitration_seam_when_the_engine_wins() {
         let report = explain(
             "<C-h>",
-            &editor_chain(Some(vim_core::primitives::Mode::Normal)),
+            &editor_chain(Some(crate::types::Mode::Normal)),
             ALWAYS,
         );
-        assert!(report.contains("your own `:map` wins"), "{report}");
+        assert!(report.contains("the Helix keymap claims"), "{report}");
     }
 
     #[test]
     fn it_names_the_barrier_in_an_insert_like_mode() {
         for mode in [
-            vim_core::primitives::Mode::Insert,
-            vim_core::primitives::Mode::Replace,
-            vim_core::primitives::Mode::CommandLine,
+            crate::types::Mode::Insert,
+            crate::types::Mode::Prompt,
+            crate::types::Mode::Prompt,
         ] {
             let report = explain("<C-h>", &editor_chain(Some(mode)), NEVER);
             assert!(report.contains("barrier"), "{mode:?}: {report}");
@@ -889,7 +895,7 @@ panel  (parent: -, seal: Open)
         // `refuses_positional` exists to prevent.
         let report = explain(
             "<C-h>",
-            &editor_chain(Some(vim_core::primitives::Mode::Normal)),
+            &editor_chain(Some(crate::types::Mode::Normal)),
             NEVER,
         );
         assert!(
@@ -974,7 +980,7 @@ panel  (parent: -, seal: Open)
 
     #[test]
     fn it_says_so_rather_than_guessing_at_a_sequence() {
-        // `<C-` is not an error to vim-core's parser — it is four literal
+        // `<C-` is not an error to the key parser — it is four literal
         // keys. Explaining a sequence needs the pending buffer, which the
         // shell plane does not have yet, so the report says which key it
         // answered for instead of inventing a walk.
@@ -1060,7 +1066,7 @@ panel  (parent: -, seal: Open)
             &mut index,
             &reg,
             "panelmap editor.completion <C-j> godotvim.completion.navigate",
-            &vim_core::keymap::MappingOwner::User,
+            &crate::keys::MappingOwner::User,
             "test",
             crate::actions::bind::Provenance::User,
             &mut diagnostics,
@@ -1072,13 +1078,13 @@ panel  (parent: -, seal: Open)
             .forest()
             .overlay(&crate::actions::surface::OverlayFacts {
                 at_attached_editor: true,
-                mode: Some(vim_core::primitives::Mode::Insert),
+                mode: Some(crate::types::Mode::Insert),
                 selected_index: 0,
                 host_key: crate::actions::surface::HostKey::None,
             })
             .expect("active");
         let report = explain_report("<C-j>", &chain, &path, Some(&overlay), &index, &reg, NEVER);
-        assert!(report.contains("the vim engine is skipped"), "{report}");
+        assert!(report.contains("the editor is skipped"), "{report}");
         assert!(report.contains("(handoff)"), "{report}");
     }
 
@@ -1092,7 +1098,7 @@ panel  (parent: -, seal: Open)
     }
 
     #[test]
-    fn a_rejected_vimrc_line_is_printed_by_the_listing() {
+    fn a_rejected_config_line_is_printed_by_the_listing() {
         // `binding_diagnostics` was written by `rebuild_bindings` and read by
         // nothing — three references in the whole tree, all of them writes.
         // The only other channel was `log::warn!`, and the default Log Level
@@ -1100,7 +1106,7 @@ panel  (parent: -, seal: Open)
         // rather than merely by log level. `:checkhealth`, which the design
         // names 39 times as the mitigation for exactly this, does not exist.
         //
-        // One good line and one malformed one, the way a real vimrc arrives:
+        // One good line and one malformed one, the way a real config arrives:
         // the good one must still install (warn-and-skip is per line) and the
         // bad one must be visible to a user who types `:panelmap`.
         let reg = registry();
@@ -1112,7 +1118,7 @@ panel  (parent: -, seal: Open)
             "panelmap dock q godotvim.item.activate\n\
              panelmap dock w godotvim.item.nextt",
             &MappingOwner::User,
-            "user://.godot-vimrc",
+            "user://godot-helix.toml",
             crate::actions::bind::Provenance::User,
             &mut diagnostics,
         );
@@ -1124,7 +1130,7 @@ panel  (parent: -, seal: Open)
             "the listing must announce the rejects:\n{report}"
         );
         assert!(
-            report.contains("user://.godot-vimrc:2: no action named 'godotvim.item.nextt'"),
+            report.contains("user://godot-helix.toml:2: no action named 'godotvim.item.nextt'"),
             "the diagnostic must name the file, the line and the cause:\n{report}"
         );
         // …and the good line is still there, unaffected.
@@ -1222,7 +1228,7 @@ panel  (parent: -, seal: Open)
 
     #[test]
     fn an_action_id_never_renders_as_an_action_pseudo_key() {
-        // `Key::Action(7).to_vim_notation()` is literally `<Action>(7)`, so
+        // `Key::Action(7).to_notation()` is literally `<Action>(7)`, so
         // the trie can never be the listing's source of truth. This is the
         // regression guard for reading the RHS instead of the arena.
         let reg = registry();
@@ -1235,7 +1241,7 @@ panel  (parent: -, seal: Open)
         for notation in ["<C-h>", "<CR>", "<Esc>", "a", "/", "R"] {
             let keys = parse_lhs(notation).expect("shipped notation parses");
             assert_eq!(keys.len(), 1);
-            let round = parse_lhs(&keys[0].to_vim_notation()).expect("renders back");
+            let round = parse_lhs(&keys[0].to_notation()).expect("renders back");
             assert_eq!(round, keys, "{notation} does not round-trip");
         }
     }

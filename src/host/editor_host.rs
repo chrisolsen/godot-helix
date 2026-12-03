@@ -70,15 +70,6 @@ fn is_attached_owner(owner: Option<InstanceId>, attached: InstanceId) -> bool {
     owner == Some(attached)
 }
 
-/// The path of the script editor's current script, when `editor` is its editor.
-pub(crate) fn attached_script_path(
-    editor: &godot::obj::Gd<godot::classes::CodeEdit>,
-) -> Option<String> {
-    godot_impl::attached_script(editor)
-        .ok()
-        .map(|script| script.get_path().to_string())
-}
-
 mod godot_impl {
     use godot::classes::file_access::ModeFlags;
     use godot::classes::{
@@ -86,7 +77,6 @@ mod godot_impl {
         ResourceSaver, Script, ScriptEditorBase, Shortcut, Viewport,
     };
     use godot::prelude::*;
-    use vim_core::VimString;
 
     use super::EditorHost;
     use crate::bridge::godot_calls::{self, SHORTCUT_CLOSE_FILE};
@@ -112,7 +102,7 @@ mod godot_impl {
     }
 
     /// The script editor's current script, only when `editor` is its editor.
-    /// godot-vim attaches to any CodeEdit (#6, #20); the Shader Editor's or an
+    /// godot-helix attaches to any CodeEdit (#6, #20); the Shader Editor's or an
     /// addon's text must never be written into the current script.
     pub(super) fn attached_script(editor: &Gd<CodeEdit>) -> Result<Gd<Script>, HostError> {
         let owner = current_script_editor_base().and_then(|base| base.get_base_editor());
@@ -212,18 +202,15 @@ mod godot_impl {
     fn read_via_godot(path: &str) -> Result<String, HostError> {
         let file = FileAccess::open(&GString::from(path), ModeFlags::READ).ok_or_else(|| {
             HostError::CantOpenFile {
-                path: VimString::from(path),
+                path: String::from(path),
                 detail: None,
             }
         })?;
         let length = usize::try_from(file.get_length()).unwrap_or(usize::MAX);
         if length > MAX_READ_FILE_SIZE {
             return Err(HostError::CantOpenFile {
-                path: VimString::from(path),
-                detail: Some(VimString::from(format!(
-                    "File too large (>10MB): {} bytes",
-                    length
-                ))),
+                path: String::from(path),
+                detail: Some(format!("File too large (>10MB): {} bytes", length)),
             });
         }
         let text = file.get_as_text().to_string();
@@ -291,8 +278,8 @@ mod godot_impl {
                 .done();
             if err != godot::global::Error::OK {
                 return Err(HostError::WriteFailed {
-                    path: VimString::from(&save_path),
-                    detail: Some(VimString::from(format!("{err:?}"))),
+                    path: String::from(&save_path),
+                    detail: Some(format!("{err:?}")),
                 });
             }
 
@@ -315,13 +302,13 @@ mod godot_impl {
                         Ok(())
                     } else {
                         Err(HostError::CantOpenFile {
-                            path: VimString::from(path),
-                            detail: Some(VimString::from("Resource is not a script")),
+                            path: String::from(path),
+                            detail: Some(String::from("Resource is not a script")),
                         })
                     }
                 }
                 None => Err(HostError::CantOpenFile {
-                    path: VimString::from(path),
+                    path: String::from(path),
                     detail: None,
                 }),
             }
@@ -333,8 +320,8 @@ mod godot_impl {
             } else {
                 crate::host::file::check_fs_file_size(path)?;
                 std::fs::read_to_string(path).map_err(|e| HostError::CantOpenFile {
-                    path: VimString::from(path),
-                    detail: Some(VimString::from(e.to_string())),
+                    path: String::from(path),
+                    detail: Some(e.to_string()),
                 })
             }
         }
@@ -354,7 +341,6 @@ pub(super) mod mock {
     use super::EditorHost;
     use crate::host::error::HostError;
     use std::collections::HashMap;
-    use vim_core::VimString;
 
     /// Lifecycle state of the mock buffer, replacing three booleans
     /// (`modified`, `saved`, `closed`) whose 8 combinations included 5
@@ -524,12 +510,12 @@ pub(super) mod mock {
             if !path.starts_with("res://") && !path.starts_with("user://") {
                 crate::host::file::check_fs_file_size(path)?;
                 std::fs::read_to_string(path).map_err(|e| HostError::CantOpenFile {
-                    path: VimString::from(path),
-                    detail: Some(VimString::from(e.to_string())),
+                    path: String::from(path),
+                    detail: Some(e.to_string()),
                 })
             } else {
                 Err(HostError::CantOpenFile {
-                    path: VimString::from(path),
+                    path: String::from(path),
                     detail: None,
                 })
             }

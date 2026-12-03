@@ -226,7 +226,7 @@ func _check_settings(d: Dictionary, godot_only: bool) -> String:
 	var names := _setting_names()
 	for k in d:
 		if godot_only and str(k).begins_with("plugins/GodotVim/"):
-			return "%s is a godot-vim setting: set it at startup through fixtures/<name>/config/settings.txt, or at run time through sets and <set:NAME>" % k
+			return "%s is a godot-helix setting: set it at startup through fixtures/<name>/config/settings.txt, or at run time through sets and <set:NAME>" % k
 		if not names.has(k):
 			return "no editor setting %s" % k
 	return ""
@@ -257,7 +257,7 @@ func _setup() -> String:
 	await _frames(10)
 	# The case text goes into the resource before its tab exists, so Godot's
 	# own load fills the tab (set_text, clear_undo_history, tag_saved_version)
-	# before godot-vim can attach, as when a user opens a file.
+	# before godot-helix can attach, as when a user opens a file.
 	var start := C.start_text(_case)
 	var script := load(MAIN) as Script
 	if _case["file"] == "shader":
@@ -291,7 +291,7 @@ func _setup() -> String:
 		deadline = Time.get_ticks_msec() + WAIT_MS
 		while C.mode_of(_bar()) == null and not C.is_load_report(_bar()):
 			if Time.get_ticks_msec() > deadline:
-				return "godot-vim did not attach (bar: %s)" % JSON.stringify(_bar())
+				return "godot-helix did not attach (bar: %s)" % JSON.stringify(_bar())
 			await _frames(1)
 	await _apply_settings(_case.get("settings", {}))
 	await _place_carets()
@@ -393,7 +393,7 @@ func _reopen() -> String:
 		var deadline := Time.get_ticks_msec() + WAIT_MS
 		while _bar() == null:
 			if Time.get_ticks_msec() > deadline:
-				return "<reopen>: godot-vim did not attach"
+				return "<reopen>: godot-helix did not attach"
 			await _frames(1)
 	await _frames(3)
 	return ""

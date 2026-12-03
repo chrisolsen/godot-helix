@@ -188,7 +188,7 @@ impl GodotVimCore {
         Some(esc_press(None))
     }
 
-    /// The key godot-vim acts on in place of `event`, on either input plane,
+    /// The key godot-helix acts on in place of `event`, on either input plane,
     /// or `None` for a Back key press whose Esc a gesture back already gave:
     /// the caller consumes it so the script editor's history stays put.
     pub(super) fn android_key(&self, event: Gd<InputEventKey>) -> Option<Gd<InputEventKey>> {

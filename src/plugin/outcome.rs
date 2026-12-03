@@ -14,7 +14,7 @@
 use godot::classes::CodeEdit;
 use godot::prelude::*;
 
-use crate::controller::PipelineOutcome;
+use crate::helix_controller::PipelineOutcome;
 use crate::types::UiSnapshot;
 use crate::ui::UiCoordinator;
 
@@ -72,7 +72,7 @@ impl EngineOutcome {
     /// `may_have_moved_cursor()` is true: even if the cursor didn't actually
     /// move, the reconciler's position-based approach is self-healing -- the
     /// next `caret_changed` signal will see the same position as the
-    /// expectation and classify it as `VimDriven`, which correctly suppresses
+    /// expectation and classify it as `EngineDriven`, which correctly suppresses
     /// the no-op signal.
     pub(super) fn apply_ui_update(
         self,
@@ -87,7 +87,7 @@ impl EngineOutcome {
         if self.pipeline.may_have_moved_cursor() {
             let line = editor.get_caret_line();
             let col = editor.get_caret_column();
-            reconciler.expect_vim_move(line, col);
+            reconciler.expect_engine_move(line, col);
         }
         AppliedOutcome {
             pipeline: self.pipeline,

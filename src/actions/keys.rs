@@ -16,7 +16,6 @@
 //!   InputEventKey
 //!        │
 //!        ├─ parse_godot_key ──── named keys, Ctrl path, unicode path
-//!        ├─ LangmapTable::remap_key_event ─── :set langmap
 //!        └─ canonicalize ─────── Shift folding
 //!        │
 //!        ▼
@@ -30,9 +29,9 @@
 //! US-QWERTY scan-code position, and is deliberately last: it is a guess about
 //! what the user *meant*, and must never outrank what they actually typed.
 
+use crate::keys::{Key, KeyEvent, Modifiers, MAX_KEY_SEQUENCE_LEN};
 use godot::classes::InputEventKey;
 use godot::prelude::*;
-use vim_core::keymap::{Key, KeyEvent, LangmapTable, Modifiers, MAX_KEY_SEQUENCE_LEN};
 
 use godot::global::Key as GodotKey;
 
@@ -210,7 +209,7 @@ impl Probes {
 ///
 /// `bridge::input::translate_key` strips SHIFT for printables with no
 /// Ctrl/Alt/Meta, so the runtime event for `R` is `Char('R') + NONE`. But
-/// `KeyEvent::from_vim_notation("<S-r>")` yields `Char('r') + SHIFT` and
+/// `KeyEvent::from_notation("<S-r>")` yields `Char('r') + SHIFT` and
 /// `("<S-R>")` yields `Char('R') + SHIFT`. All three must intern identically
 /// or the binding is dead on arrival, so both alphabetic cases fold to
 /// uppercase-with-SHIFT-cleared.
@@ -252,7 +251,7 @@ fn collapse_latin(k: KeyEvent) -> Option<KeyEvent> {
 /// The pure core. Split out for the same reason `bridge::input` splits
 /// `translate_key` from `parse_godot_key`: a `Gd<InputEventKey>` cannot be
 /// constructed under `cargo test` in a cdylib, so anything that takes one is
-/// untestable. Every claim this module makes about probe order, langmap,
+/// untestable. Every claim this module makes about probe order,
 /// Shift handling and the Alt/Meta exclusion is verified against this
 /// function.
 #[allow(clippy::too_many_arguments, reason = "mirrors translate_key's shape")]
@@ -264,17 +263,12 @@ pub(crate) fn probes_from_parts(
     alt: bool,
     shift: bool,
     meta: bool,
-    langmap: Option<&LangmapTable>,
 ) -> Probes {
     let mut out = Probes::default();
 
     // ── Probe 1: as typed ────────────────────────────────────────────
     let parsed = translate_key(keycode, physical, unicode, ctrl, alt, shift, meta);
     if let Some(key) = parsed {
-        let key = match langmap {
-            Some(table) => table.remap_key_event(key),
-            None => key,
-        };
         out.push(canonicalize(key), false);
     }
 
@@ -290,10 +284,6 @@ pub(crate) fn probes_from_parts(
 
     // ── Probe 2: the Latin equivalent of a non-Latin key ─────────────
     //
-    // Derived from `parsed`, deliberately NOT from the langmap-remapped key:
-    // `LangmapTable::remap_key_event` rebuilds via `KeyEvent::new`, which
-    // drops `latin_key`. Reading the pre-remap event is what keeps probe 2
-    // available when both features are in play.
     if !raw_chord {
         if let Some(latin) = parsed.and_then(collapse_latin) {
             out.push(latin, false);
@@ -331,7 +321,7 @@ pub(crate) fn probes_from_parts(
 /// Build the ordered probe list for one Godot key event.
 ///
 /// Thin shim over [`probes_from_parts`]; reads each field exactly once.
-pub(crate) fn probes(event: &Gd<InputEventKey>, langmap: Option<&LangmapTable>) -> Probes {
+pub(crate) fn probes(event: &Gd<InputEventKey>) -> Probes {
     probes_from_parts(
         event.get_keycode(),
         event.get_physical_keycode(),
@@ -340,7 +330,6 @@ pub(crate) fn probes(event: &Gd<InputEventKey>, langmap: Option<&LangmapTable>) 
         event.is_alt_pressed(),
         event.is_shift_pressed(),
         event.is_meta_pressed(),
-        langmap,
     )
 }
 
@@ -358,7 +347,7 @@ pub(crate) enum LhsError {
     Unparseable(String),
     /// Parsed to nothing.
     Empty,
-    /// Longer than `vim_core::keymap::MAX_KEY_SEQUENCE_LEN`.
+    /// Longer than `crate::keys::MAX_KEY_SEQUENCE_LEN`.
     ///
     /// Rejected rather than truncated: a `KeySequence` is an `ArrayVec` of
     /// that capacity, so a longer LHS would be silently shortened into a
@@ -404,59 +393,24 @@ pub(crate) fn validate_lhs_key(k: KeyEvent) -> Result<(), LhsError> {
     }
 }
 
-/// The nav modes in which an `editor.*` surface is live.
+/// Whether `key` leaves the Helix engine waiting for a following key in
+/// Normal or Select mode, as `g`, `space`, `<C-w>`, `f` and counts do.
 ///
-/// Verbatim from `src/plugin/input.rs` — the modes in which the
-/// dispatcher intercepts a panel chord from the attached editor. A grammar
-/// prefix is only dangerous where the shell is allowed to consume, so these
-/// are exactly the modes the guard must ask about.
-const NAV_MODES: [vim_core::primitives::Mode; 3] = [
-    vim_core::primitives::Mode::Normal,
-    vim_core::primitives::Mode::Visual(vim_core::primitives::VisualType::Char),
-    vim_core::primitives::Mode::OperatorPending(vim_core::primitives::Operator::Delete),
-];
-
-/// Whether `key` puts vim-core's grammar into an `Awaiting*` state.
-///
-/// This is the `<C-w>` guard, and it asks vim-core's own state machine rather
-/// than a hand-written denylist. The reason a cheaper test cannot work:
-/// `Keymap::lookup` merges only the *user* mapping tables and never consults
-/// `CORE_KEYMAP`, so `could_start_mapping` structurally cannot see `<C-w>`;
-/// and `<C-w>` is `KeyClass::Action` in `CORE_KEYMAP`, not `Prefix`, so a
-/// class-based test misses it too. `<C-\>` is worse still — the parser
-/// intercepts it before classification and it appears in no table at all.
-///
-/// Consuming such a key at `_input()` destroys the follow-up key, which turns
-/// `<C-w>s` into a bare `s`: a destructive edit, silently, from a binding the
-/// user thought only moved focus. So a rule carrying one is rejected on any
-/// editor-reachable surface.
-///
-/// Conservative in the safe direction: bare digits answer `true`, which
-/// correctly forbids `panelmap panel 3 …` from breaking `3j`.
+/// Consuming such a key at `_input()` would strand the key after it: a
+/// panel binding on `<C-w>` would turn `<C-w>h` into a bare `h`. So a rule
+/// starting with one is rejected on any editor-reachable surface.
 pub(crate) fn starts_vim_grammar_sequence(key: KeyEvent) -> bool {
-    // Core defaults only. User mappings are `could_start_mapping`'s job at
-    // dispatch time, not this one's at registration time.
-    let keymap = vim_core::keymap::Keymap::new();
-    NAV_MODES.iter().any(|&mode| {
-        // `:set sneak` makes `s`/`S` two-key operators, so the answer is
-        // genuinely setting-dependent and both must be asked.
-        [false, true].into_iter().any(|sneak| {
-            let mut parser = vim_core::grammar::Parser::new();
-            parser.set_sneak_mode(sneak);
-            parser.process(key, &keymap, mode).is_pending()
-        })
-    })
+    crate::helix_controller::to_helix_key(key).is_some_and(crate::helix::keymap::starts_sequence)
 }
 
 /// Parse a Vim-notation left-hand side into canonicalized key events.
 ///
-/// Uses vim-core's own multi-key parser so the shell plane and the editor
-/// plane cannot disagree about what `<Space>ff` or `<C-w>` means.
+/// `<Space>ff`, `<C-w>h`.
 pub(crate) fn parse_lhs(notation: &str) -> Result<Vec<KeyEvent>, LhsError> {
     if notation.is_empty() {
         return Err(LhsError::Empty);
     }
-    let keys = vim_core::execution::parse_keys_from_string(notation);
+    let keys = crate::keys::parse_keys(notation);
     if keys.is_empty() {
         return Err(LhsError::Unparseable(notation.to_string()));
     }
@@ -492,7 +446,7 @@ mod tests {
 
     #[test]
     fn shifted_uppercase_also_folds() {
-        // `<S-R>`: Modifiers::from_vim_prefix strips the S- and takes the
+        // `<S-R>`: Modifiers::from_prefix strips the S- and takes the
         // remainder literally, so this is Char('R') + SHIFT. The original
         // fold missed this case and the binding could never fire.
         let from_notation = KeyEvent::new(Key::Char('R'), Modifiers::SHIFT);
@@ -628,10 +582,10 @@ mod tests {
     // ── starts_vim_grammar_sequence ──────────────────────────────────
 
     #[test]
-    fn the_vim_core_grammar_prefix_canary() {
+    fn the_helix_sequence_prefix_canary() {
         // THE version canary. These six answers are what the `<C-w>` guard is
-        // built on, and all six come from vim-core's own state machine rather
-        // than from anything in this repo. A vim-core bump that changes one of
+        // built on, and all six come from the Helix keymap rather
+        // than from a list kept here. A keymap change that changes one of
         // them silently changes which panel bindings are legal — most sharply,
         // `<C-w>` answering `false` would let `panelmap panel <C-w>s` load,
         // and the next `<C-w>s` would delete a word instead of splitting.
@@ -646,8 +600,8 @@ mod tests {
                 true,
             ),
             (
-                "<C-\\>",
-                KeyEvent::new(Key::Char('\\'), Modifiers::CTRL),
+                "<Space>",
+                KeyEvent::new(Key::Char(' '), Modifiers::NONE),
                 true,
             ),
             // The shipped panel keyset. All four MUST be false, or the plugin
@@ -677,7 +631,7 @@ mod tests {
             assert_eq!(
                 starts_vim_grammar_sequence(*key),
                 *want,
-                "vim-core changed its answer for {name}"
+                "the Helix keymap changed its answer for {name}"
             );
         }
     }
@@ -807,7 +761,7 @@ mod tests {
 
     // ── probes_from_parts: the real construction ─────────────────────
     //
-    // Every claim the module makes about probe ORDER, langmap, Shift and the
+    // Every claim the module makes about probe ORDER, Shift and the
     // Alt/Meta exclusion is verified here rather than by hand-feeding a list.
 
     use godot::global::Key as GK;
@@ -823,11 +777,10 @@ mod tests {
             false,
             shift,
             false,
-            None,
         )
     }
     fn typed_ctrl(keycode: GK, physical: GK) -> Probes {
-        probes_from_parts(keycode, physical, 0, true, false, false, false, None)
+        probes_from_parts(keycode, physical, 0, true, false, false, false)
     }
 
     #[test]
@@ -869,16 +822,7 @@ mod tests {
         // `get_named_key` folds KP_ENTER, so no handler has to know the
         // numpad exists. Named keys get no physical probe: `physical_to_ascii`
         // returns None for them.
-        let p = probes_from_parts(
-            GK::KP_ENTER,
-            GK::KP_ENTER,
-            0,
-            false,
-            false,
-            false,
-            false,
-            None,
-        );
+        let p = probes_from_parts(GK::KP_ENTER, GK::KP_ENTER, 0, false, false, false, false);
         assert_eq!(p.iter().collect::<Vec<_>>(), vec![named(Key::Enter)]);
     }
 
@@ -888,7 +832,7 @@ mod tests {
         // _physical_fallback` test pinned: a physical position must never
         // synthesize a named key.
         for (kc, want) in [(GK::ENTER, Key::Enter), (GK::ESCAPE, Key::Escape)] {
-            let p = probes_from_parts(kc, GK::J, 0, false, false, false, false, None);
+            let p = probes_from_parts(kc, GK::J, 0, false, false, false, false);
             assert_eq!(
                 p.iter().collect::<Vec<_>>(),
                 vec![named(want)],
@@ -941,7 +885,7 @@ mod tests {
         // still be `j`; what must not happen is a SECOND, positional probe
         // widening what the chord can match.
         for (alt, meta) in [(true, false), (false, true)] {
-            let p = probes_from_parts(GK::NONE, GK::J, 0, false, alt, false, meta, None);
+            let p = probes_from_parts(GK::NONE, GK::J, 0, false, alt, false, meta);
             assert_eq!(
                 p.iter().count(),
                 1,
@@ -955,27 +899,9 @@ mod tests {
     fn an_undecodable_event_yields_no_probes() {
         // Bare modifier keys and media keys: nothing to resolve, and the
         // dispatcher returns early rather than guessing from position.
-        let p = probes_from_parts(GK::NONE, GK::NONE, 0, false, false, false, false, None);
+        let p = probes_from_parts(GK::NONE, GK::NONE, 0, false, false, false, false);
         assert!(p.is_empty());
         assert_eq!(p.primary(), None);
-    }
-
-    #[test]
-    fn langmap_rewrites_the_as_typed_probe() {
-        // `:set langmap=jk,kj` swaps j and k. Probe 1 must be the remapped
-        // key; the physical position is untouched and still trails.
-        let table = LangmapTable::parse("jk,kj").expect("valid langmap");
-        let p = probes_from_parts(
-            GK::J,
-            GK::J,
-            'j' as u32,
-            false,
-            false,
-            false,
-            false,
-            Some(&table),
-        );
-        assert_eq!(p.primary(), Some(ch('k')), "langmap must apply to probe 1");
     }
 
     #[test]
@@ -1048,7 +974,7 @@ mod tests {
         ) {
             let p = probes_from_parts(
                 GK::from_ord(kc as i32), GK::from_ord(phys as i32),
-                kc, false, false, shift, false, None,
+                kc, false, false, shift, false,
             );
             let got: Vec<_> = p.iter().collect();
             proptest::prop_assert!(got.len() <= 3);
@@ -1076,7 +1002,7 @@ mod tests {
 
     #[test]
     fn iter_typed_equals_iter_when_no_probe_was_positional() {
-        let p = probes_from_parts(GK::ENTER, GK::ENTER, 0, false, false, false, false, None);
+        let p = probes_from_parts(GK::ENTER, GK::ENTER, 0, false, false, false, false);
         assert_eq!(
             p.iter().collect::<Vec<_>>(),
             p.iter_typed().collect::<Vec<_>>()
@@ -1119,20 +1045,20 @@ mod tests {
         // FileSystem dock: typing a letter would open a prompt.
         //
         // Linux AltGr: alt only.
-        let p = probes_from_parts(GK::A, GK::A, 'ą' as u32, false, true, false, false, None);
+        let p = probes_from_parts(GK::A, GK::A, 'ą' as u32, false, true, false, false);
         assert!(
             !p.iter().any(|k| k.key() == Key::Char('a')),
             "AltGr must not surface a Latin fallback: {:?}",
             p.iter().collect::<Vec<_>>()
         );
         // Windows AltGr: ctrl+alt together.
-        let p = probes_from_parts(GK::A, GK::A, 'ą' as u32, true, true, false, false, None);
+        let p = probes_from_parts(GK::A, GK::A, 'ą' as u32, true, true, false, false);
         assert!(!p.iter().any(|k| k.key() == Key::Char('a')));
     }
 
     #[test]
     fn a_genuine_alt_chord_still_gets_no_fallback_probes() {
-        let p = probes_from_parts(GK::J, GK::J, 0, false, true, false, false, None);
+        let p = probes_from_parts(GK::J, GK::J, 0, false, true, false, false);
         assert!(p.iter().count() <= 1);
     }
 

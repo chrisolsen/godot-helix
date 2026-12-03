@@ -1,4 +1,4 @@
-# Building GodotVim from source
+# Building GodotHelix from source
 
 Build it yourself if your distribution's glibc is older than 2.34 so the
 published Linux binary will not load, if you are on Linux arm64 which no release
@@ -9,28 +9,31 @@ You need Rust 1.94 or newer on the stable channel, from
 on Debian and Ubuntu, the Xcode Command Line Tools on macOS, Visual Studio Build
 Tools with the C++ workload on Windows. You do not need a Godot binary, clang,
 LLVM, Python or SCons; the Godot bindings come from a prebuilt API description,
-so there is no bindgen step. Every dependency is a public repository, so no
-credentials and no GitHub account are involved.
+so there is no bindgen step. The dependencies are godot-rust (gdext), pinned
+by tag from its public Git repository, and a few crates from crates.io, among
+them `regex` for search and `toml` for the config file; the Helix engine is
+part of this repository (`src/helix/`). No credentials and no GitHub account
+are involved.
 
 ```bash
-git clone --depth 1 https://github.com/hmdfrds/godot-vim
-cd godot-vim
+git clone --depth 1 https://github.com/hmdfrds/godot-helix
+cd godot-helix
 cargo build --release --locked
 ```
 
-The library lands in `target/release/`: `libgodot_vim.so` on Linux,
-`godot_vim.dll` on Windows (MSVC), `libgodot_vim.dylib` on macOS.
+The library lands in `target/release/`: `libgodot_helix.so` on Linux,
+`godot_helix.dll` on Windows (MSVC), `libgodot_helix.dylib` on macOS.
 
 Then assemble the addon. This repository is not a Godot project, and
-`addons/godot_vim/bin/` is gitignored, so the folder you install is produced,
+`addons/godot_helix/bin/` is gitignored, so the folder you install is produced,
 not checked in:
 
 ```bash
 ./scripts/assemble-addon.sh --no-build
 ```
 
-That writes `dist/addons/godot_vim/`, complete with the library, `plugin.cfg`,
-the `.gdextension`, and the docs. It is the same script the release workflow
+That writes `dist/addons/godot_helix/`, complete with the library, `plugin.cfg`,
+the `.gdextension`, the docs and `.godot-helix.toml.example`. It is the same script the release workflow
 runs to build the published zip, so what you get is what a release contains.
 Copy the `addons` folder into your project:
 
@@ -41,11 +44,14 @@ cp -r dist/addons <your-project>/
 The result should be:
 
 ```
-<your-project>/addons/godot_vim/
+<your-project>/addons/godot_helix/
 ├── plugin.cfg
-├── godot_vim.gd
-├── godot_vim.gdextension
-├── bin/libgodot_vim.so
+├── godot_helix.gd
+├── godot_helix.gdextension
+├── .godot-helix.toml.example
+├── LICENSE
+├── README.md
+├── bin/libgodot_helix.so
 └── docs/
 ```
 
@@ -65,11 +71,10 @@ throwaway project, starts a headless editor, opens a script, and fails if the
 plugin does not attach or anything prints an error or warning. CI runs it on
 every Godot version in its matrix, from 4.5, the oldest the plugin supports.
 
-**What to expect.** Roughly five minutes from a cold cache, about 700 MB in
-`target/` and 210 MB in `~/.cargo`. Peak memory during the link approaches 3 GB,
-because the release profile uses fat LTO with a single codegen unit. One warning,
-`method get_text is never used`, appears in release builds only and is harmless.
-Build with `--release`: a debug build of this library is about 190 MB and its
+**What to expect.** A few minutes from a cold cache, and several hundred MB in
+`target/` and `~/.cargo`. Peak memory during the link can approach 3 GB,
+because the release profile uses fat LTO with a single codegen unit.
+Build with `--release`: a debug build of this library is many times larger and its
 `target/` runs into gigabytes.
 
 **What not to change.** Keep `--locked` and do not run `cargo update`. Do
@@ -92,9 +97,9 @@ FFI into Godot, and that needs unwinding to exist.
   cargo build --release --locked --target aarch64-apple-darwin
   cargo build --release --locked --target x86_64-apple-darwin
   lipo -create \
-    target/aarch64-apple-darwin/release/libgodot_vim.dylib \
-    target/x86_64-apple-darwin/release/libgodot_vim.dylib \
-    -output libgodot_vim.dylib
+    target/aarch64-apple-darwin/release/libgodot_helix.dylib \
+    target/x86_64-apple-darwin/release/libgodot_helix.dylib \
+    -output libgodot_helix.dylib
   ```
 
 - Under WSL, keep the clone on the Linux filesystem (`~/...`) rather than under
@@ -103,13 +108,13 @@ FFI into Godot, and that needs unwinding to exist.
   compilation for release builds, and `lto = "fat"` with `codegen-units = 1`
   would defeat it anyway.
 
-To work on the Vim engine rather than the plugin, use the `[patch]` snippet in
-[vim-core's README](https://github.com/hmdfrds/vim-core#readme).
+The Helix engine in `src/helix/` has no Godot dependency, so `cargo test`
+exercises it directly.
 
 ## Building for the Android editor
 
-Releases carry `libgodot_vim.android.arm64.so` for phones and tablets and
-`libgodot_vim.android.x86_64.so` for emulators and ChromeOS. Building them
+Releases carry `libgodot_helix.android.arm64.so` for phones and tablets and
+`libgodot_helix.android.x86_64.so` for emulators and ChromeOS. Building them
 needs the Android NDK, r28 or newer: older ones link with 4 KB pages, which a
 device with 16 KB pages refuses. The release uses r29, the NDK Godot builds
 with. Nothing else is needed: no cargo-ndk and no C++ runtime.
@@ -126,18 +131,18 @@ export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$BIN/x86_64-linux-android24-cla
 The `24` is the API level, Godot's minimum. On macOS the NDK's folder is
 `darwin-x86_64`; on Windows it is `windows-x86_64` and the linkers end in
 `.cmd`. `--android` builds both targets after this platform's library and
-stages them as `bin/libgodot_vim.android.<arch>.so`, the names the
-`.gdextension` gives them; the build itself writes `libgodot_vim.so` under
+stages them as `bin/libgodot_helix.android.<arch>.so`, the names the
+`.gdextension` gives them; the build itself writes `libgodot_helix.so` under
 `target/<triple>/release/`. The release checks every Android library with
 
 ```bash
-READELF="$BIN/llvm-readelf" ./scripts/check-android-lib.sh dist/addons/godot_vim/bin/libgodot_vim.android.*.so
+READELF="$BIN/llvm-readelf" ./scripts/check-android-lib.sh dist/addons/godot_helix/bin/libgodot_helix.android.*.so
 ```
 
 which wants every LOAD segment aligned to 16 KB or more, nothing needed beyond
 `libc.so`, `libm.so` and `libdl.so`, and `gdext_rust_init` exported.
 
-Copy `addons/godot_vim/` into the project on the device as for any install.
+Copy `addons/godot_helix/` into the project on the device as for any install.
 The editor copies the library into its own cache before it loads it, because
 Android loads no code from shared storage. 32-bit Android does not build:
 gdext's prebuilt bindings are 64-bit only.
@@ -146,7 +151,7 @@ gdext's prebuilt bindings are 64-bit only.
 
 The plugin reaches Godot through godot-rust (gdext) 0.5, built against the 4.5
 API by the `api-4-5` feature of the `godot` dependency. That is the
-`compatibility_minimum` in `addons/godot_vim/godot_vim.gdextension`, because a
+`compatibility_minimum` in `addons/godot_helix/godot_helix.gdextension`, because a
 library built against a newer API refuses to start on an older Godot, and
 `cargo test` fails when the two differ. gdext's default API, 4.6, does not load
 on 4.5. API newer than 4.5 is called by name, in `src/bridge/godot_calls.rs`.

@@ -6,13 +6,12 @@
 // without calling .apply_ui_update() or .discard() is a compile-time error.
 #![deny(unused_must_use)]
 
+use crate::keys::KeyEvent;
 use godot::classes::{
-    CodeEdit, Control, EditorInterface, InputEvent, InputEventKey, ItemList, Tree, Viewport,
+    Control, EditorInterface, InputEvent, InputEventKey, ItemList, Tree, Viewport,
 };
 use godot::global::Key;
 use godot::prelude::*;
-use vim_core::keymap::KeyEvent;
-use vim_core::primitives::SelectionShape;
 
 use crate::actions::action::{ActionCtx, Params};
 use crate::actions::outcome::Outcome;
@@ -22,8 +21,7 @@ use crate::actions::resolve::{
 use crate::actions::sequence::SeqStep;
 use crate::actions::surface::{FocusChain, Seal, SurfacePath};
 use crate::bridge;
-use crate::controller::VimController;
-use crate::ui::UiCoordinator;
+use crate::helix_controller::HelixController;
 
 use super::outcome::EngineOutcome;
 use super::processing_guard::ProcessingKeyGuard;
@@ -126,7 +124,7 @@ fn commit(viewport: &mut Gd<Viewport>, disposition: Disposition) {
 fn chain_key(
     focus: Option<InstanceId>,
     attached: Option<InstanceId>,
-    mode: Option<vim_core::primitives::Mode>,
+    mode: Option<crate::types::Mode>,
     prompt: Option<InstanceId>,
     generation: u64,
 ) -> ChainKey {
@@ -163,7 +161,7 @@ pub(super) struct ChainCache {
 struct ChainKey {
     focus: Option<InstanceId>,
     attached: Option<InstanceId>,
-    mode: Option<vim_core::primitives::Mode>,
+    mode: Option<crate::types::Mode>,
     prompt: Option<InstanceId>,
     /// Bumped whenever the binding index is rebuilt, which is what makes a
     /// config reload invalidate the cache.
@@ -257,7 +255,7 @@ impl GodotVimCore {
         }
 
         // ── S1: one key vocabulary for the whole shell-side surface ──
-        let probes = crate::actions::keys::probes(&key_event, self.langmap.as_ref());
+        let probes = crate::actions::keys::probes(&key_event);
         if probes.is_empty() {
             return;
         }
@@ -278,14 +276,14 @@ impl GodotVimCore {
             // The polarity flip lives in `engine_claims`, written down once
             // and unit-tested there: no controller must mean INTERCEPT.
             let claims = |k: KeyEvent| {
-                resolve::engine_claims(controller, k, VimController::could_start_mapping)
+                resolve::engine_claims(controller, k, HelixController::could_start_mapping)
             };
             let input = ResolveInput {
                 probes: &probes,
                 path: &path,
                 index: &self.bindings,
                 registry: &self.actions,
-                vim_claims: &claims,
+                editor_claims: &claims,
             };
             match self.pending.step(&input, is_echo) {
                 SeqStep::Echo => Plan::Swallow,
@@ -469,7 +467,7 @@ impl GodotVimCore {
                 .as_ref()
                 .filter(|e| e.is_instance_valid())
                 .map(Gd::instance_id),
-            self.controller.as_ref().map(VimController::mode),
+            self.controller.as_ref().map(HelixController::mode),
             self.fs_explorer.prompt_instance(),
             self.bindings.generation,
         );
@@ -619,16 +617,10 @@ impl GodotVimCore {
         if editor.has_ime_text() {
             if let Some(controller) = &self.controller {
                 let mode = controller.mode();
-                if matches!(
-                    mode,
-                    vim_core::primitives::Mode::Insert
-                        | vim_core::primitives::Mode::Replace
-                        | vim_core::primitives::Mode::VirtualReplace
-                        | vim_core::primitives::Mode::CommandLine
-                ) {
-                    let is_escape_key = matches!(key.key(), vim_core::keymap::Key::Escape)
-                        || key == vim_core::keymap::KeyEvent::ctrl('c')
-                        || key == vim_core::keymap::KeyEvent::ctrl('[');
+                if mode.is_text_entry() {
+                    let is_escape_key = matches!(key.key(), crate::keys::Key::Escape)
+                        || key == crate::keys::KeyEvent::ctrl('c')
+                        || key == crate::keys::KeyEvent::ctrl('[');
                     if is_escape_key {
                         log::debug!("gui_input: force-cancelling IME for escape key={}", key);
                         let mut ed = editor.clone();
@@ -683,7 +675,7 @@ impl GodotVimCore {
             let registry = &self.actions;
             let mut facts = crate::actions::surface::OverlayFacts {
                 at_attached_editor: true,
-                mode: self.controller.as_ref().map(VimController::mode),
+                mode: self.controller.as_ref().map(HelixController::mode),
                 selected_index: ed.get_code_completion_selected_index(),
                 host_key: crate::actions::surface::HostKey::None,
             };
@@ -699,7 +691,7 @@ impl GodotVimCore {
                     // langmap applied and a Latin collapse offered, neither of
                     // which `parse_godot_key` does. Probe 3 is withheld by
                     // `refuses_positional`, audited by V-O3.
-                    let probes = crate::actions::keys::probes(&key_event, self.langmap.as_ref());
+                    let probes = crate::actions::keys::probes(&key_event);
                     // Never consulted: the overlay declares
                     // `yields_to_engine: false` (audited), so `resolve`'s S6
                     // gate does not reach it. Written out so a future flip is
@@ -710,14 +702,14 @@ impl GodotVimCore {
                         path: &path,
                         index,
                         registry,
-                        vim_claims: &claims,
+                        editor_claims: &claims,
                     };
                     match resolve::resolve(&input) {
                         Resolution::Run { candidates, .. } => candidates,
                         // A4': EVERY stop, `Stop::Native` included, hands the
                         // key onward. `native` here is exactly as powerful as
                         // no rule at all, which is what keeps three lines in a
-                        // committed project vimrc from suppressing the engine
+                        // committed project config from suppressing the engine
                         // on <Esc>, <C-c> and <C-[>: `hit_from` returns
                         // `Hit::Native` ABOVE the capability test, so a
                         // `native` rule carries no `requires` and cannot be
@@ -727,7 +719,6 @@ impl GodotVimCore {
                 }
             };
             OverlayPlan {
-                facts,
                 candidates,
                 is_echo: key_event.is_echo(),
             }
@@ -766,86 +757,6 @@ impl GodotVimCore {
         }
 
         self.run_pending_ui_actions();
-        self.recheck_completion_delay();
-
-        // Start/restart the mapping timer if keys are buffered, stop if not.
-        if let Some(controller) = &self.controller {
-            if controller.has_pending_mapping() {
-                if let Some(timer) = &mut self.mapping_timer {
-                    let timeout_sec = controller.timeoutlen() as f64 / 1000.0;
-                    timer.set_wait_time(timeout_sec);
-                    timer.start();
-                    log::trace!(
-                        "gui_input: mapping timer started ({}ms)",
-                        controller.timeoutlen()
-                    );
-                }
-            } else if let Some(timer) = &mut self.mapping_timer {
-                timer.stop();
-            }
-        }
-    }
-
-    /// Fired by the mapping timer after `timeoutlen` ms without further input.
-    /// Flushes buffered keys as literals (or expands an exact match).
-    pub(super) fn on_mapping_timeout_impl(&mut self) {
-        let Some(editor) = &self.attached_editor else {
-            return;
-        };
-        if !editor.is_instance_valid() {
-            return;
-        }
-        let mut ed = editor.clone();
-
-        let had_operations = {
-            let _guard = ProcessingKeyGuard::new(&mut self.processing_key);
-            if let Some(controller) = &mut self.controller {
-                controller.resolve_mapping_timeout(&mut ed);
-                controller.operations_this_cycle() > 0
-            } else {
-                false
-            }
-        };
-
-        let editor_id = ed.instance_id();
-        if let Some(controller) = &mut self.controller {
-            let snap = controller.ui_snapshot(editor_id);
-            // Use EngineConsumed when operations happened so apply_ui_update
-            // sets a caret expectation; Passthrough otherwise so it does not.
-            let pipeline = if had_operations {
-                // Dummy ProcessResult -- only may_have_moved_cursor() matters,
-                // which is true for EngineConsumed regardless of the payload.
-                crate::controller::PipelineOutcome::EngineConsumed(
-                    vim_core::execution::host_api::ProcessResult {
-                        consumed: true,
-                        host_requests: Vec::new(),
-                        deferred_actions: Vec::new(),
-                    },
-                )
-            } else {
-                crate::controller::PipelineOutcome::Passthrough
-            };
-            EngineOutcome::with_snapshot(snap, pipeline).apply_ui_update(
-                &mut self.ui,
-                &mut ed,
-                &mut self.caret_reconciler,
-            );
-        }
-
-        self.run_pending_ui_actions();
-        self.recheck_completion_delay();
-
-        // Timeout resolution may produce new pending keys (e.g. partial
-        // match of a longer mapping) -- restart the timer so they resolve.
-        if let Some(controller) = &self.controller {
-            if controller.has_pending_mapping() {
-                if let Some(timer) = &mut self.mapping_timer {
-                    let timeout_sec = controller.timeoutlen() as f64 / 1000.0;
-                    timer.set_wait_time(timeout_sec);
-                    timer.start();
-                }
-            }
-        }
     }
 
     /// Run the UI actions the last engine pass deferred, then draw what they
@@ -883,7 +794,7 @@ impl GodotVimCore {
         let snap = controller.ui_snapshot(editor.instance_id());
         // Passthrough: no caret expectation, so a caret the work moved is
         // still read back as an external move.
-        EngineOutcome::with_snapshot(snap, crate::controller::PipelineOutcome::Passthrough)
+        EngineOutcome::with_snapshot(snap, crate::helix_controller::PipelineOutcome::Passthrough)
             .apply_ui_update(&mut self.ui, &mut editor, &mut self.caret_reconciler);
     }
 
@@ -892,18 +803,14 @@ impl GodotVimCore {
     /// Feeds Ctrl-Y (scroll up) or Ctrl-E (scroll down) through the normal
     /// `process_cycle` pipeline, repeating 3 times to match Godot's default
     /// scroll speed. Consumes the event so Godot's native scroll doesn't fire.
-    /// Reconcile external cursor/selection changes with Vim engine state.
+    /// Take a caret or selection change the user made in the editor (a
+    /// click, a drag, a Ctrl+click, Godot's own search) into the engine.
     /// Connected DEFERRED to avoid re-entrancy during text edits.
     ///
-    /// Four cases based on (has_selection, vim_mode):
-    /// 1. Selection + Normal  -- mouse drag entered Visual
-    /// 2. No selection + Normal -- mouse click; sync sticky column
-    /// 3. No selection + Visual -- click deselected; exit Visual
-    /// 4. Selection + Visual  -- mouse extending; update Visual extents
+    /// Helix has no mode change here: a drag in Normal mode is simply a
+    /// selection, as it is in Helix itself.
     pub(super) fn on_caret_changed_impl(&mut self) {
         // Read caret position and check reconciler BEFORE any mutable borrows.
-        // Uses a block to drop the immutable borrow of attached_editor before
-        // cancel_pending_tooltip borrows &mut self.
         let (line, col) = {
             let Some(editor) = &self.attached_editor else {
                 return;
@@ -915,7 +822,7 @@ impl GodotVimCore {
         };
 
         match self.caret_reconciler.check_and_consume(line, col) {
-            super::caret_reconcile::CaretOrigin::VimDriven => return,
+            super::caret_reconcile::CaretOrigin::EngineDriven => return,
             super::caret_reconcile::CaretOrigin::External => {}
         }
 
@@ -924,7 +831,6 @@ impl GodotVimCore {
         let Some(controller) = &mut self.controller else {
             return;
         };
-
         let Some(editor) = &self.attached_editor else {
             return;
         };
@@ -932,45 +838,10 @@ impl GodotVimCore {
             return;
         }
         let mut ed = editor.clone();
-        let has_selection = ed.has_selection();
-        let mode = controller.mode();
-
-        if has_selection && !mode.is_visual_or_select() {
-            log::debug!("on_caret_changed: mouse selection detected (entering visual)");
-            apply_mouse_selection(
-                controller,
-                &mut ed,
-                &mut self.caret_reconciler,
-                &mut self.ui,
-            );
-        } else if !has_selection && mode.is_visual_or_select() {
-            log::debug!("on_caret_changed: click deselect, exiting visual mode");
-            let editor_id = ed.instance_id();
-            controller.exit_mode_via_pipeline(&mut ed);
-            controller.cleanup_visual_artifacts(editor_id, &mut ed);
-
-            let char_col = crate::bridge::codec::i32_to_usize(ed.get_caret_column());
-            let line_text = ed.get_line(ed.get_caret_line()).to_string();
-            let grapheme_col = crate::bridge::codec::char_col_to_grapheme_col(&line_text, char_col);
-            controller.set_engine_sticky_column(grapheme_col);
-
-            let snap = controller.ui_snapshot(editor_id);
-            EngineOutcome::with_snapshot(snap, crate::controller::PipelineOutcome::Passthrough)
-                .apply_ui_update(&mut self.ui, &mut ed, &mut self.caret_reconciler);
-        } else if has_selection && mode.is_visual_or_select() {
-            log::trace!("on_caret_changed: visual selection updated");
-            apply_mouse_selection(
-                controller,
-                &mut ed,
-                &mut self.caret_reconciler,
-                &mut self.ui,
-            );
-        } else {
-            let char_col = crate::bridge::codec::i32_to_usize(ed.get_caret_column());
-            let line_text = ed.get_line(ed.get_caret_line()).to_string();
-            let grapheme_col = crate::bridge::codec::char_col_to_grapheme_col(&line_text, char_col);
-            controller.set_engine_sticky_column(grapheme_col);
-        }
+        controller.import_carets(&mut ed);
+        let snap = controller.ui_snapshot(ed.instance_id());
+        EngineOutcome::with_snapshot(snap, crate::helix_controller::PipelineOutcome::Passthrough)
+            .apply_ui_update(&mut self.ui, &mut ed, &mut self.caret_reconciler);
     }
 }
 
@@ -994,75 +865,6 @@ fn set_allow_search(control: &Gd<Control>, allow: bool) -> Option<bool> {
     None
 }
 
-/// Translate Godot's selection extents into Vim anchor/head and forward to the
-/// controller. Shared by Cases 1 (enter Visual) and 4 (extend Visual) in
-/// `on_caret_changed_impl`.
-fn apply_mouse_selection(
-    controller: &mut VimController,
-    ed: &mut Gd<CodeEdit>,
-    reconciler: &mut super::caret_reconcile::CaretReconciler,
-    ui: &mut UiCoordinator,
-) {
-    let from = (ed.get_selection_from_line(), ed.get_selection_from_column());
-    let to = (ed.get_selection_to_line(), ed.get_selection_to_column());
-    // Godot leaves the caret at the drag endpoint, so a caret on `from`
-    // means the user dragged backward.
-    let backward = (ed.get_caret_line(), ed.get_caret_column()) == from;
-    let VisualExtents {
-        shape,
-        anchor,
-        head,
-    } = visual_extents(from, to, backward);
-
-    log::debug!("apply_mouse_selection: shape={shape:?} anchor={anchor:?} head={head:?}");
-
-    let did_change =
-        controller.process_mouse_selection(ed, anchor.0, anchor.1, head.0, head.1, shape);
-
-    if did_change {
-        let editor_id = ed.instance_id();
-        let snap = controller.ui_snapshot(editor_id);
-        // Use EngineConsumed so apply_ui_update sets a caret expectation
-        // (mouse selection moves the cursor from the engine's perspective).
-        EngineOutcome::with_snapshot(
-            snap,
-            crate::controller::PipelineOutcome::EngineConsumed(
-                vim_core::execution::host_api::ProcessResult {
-                    consumed: true,
-                    host_requests: Vec::new(),
-                    deferred_actions: Vec::new(),
-                },
-            ),
-        )
-        .apply_ui_update(ui, ed, reconciler);
-    }
-}
-
-/// The shape and `(line, column)` ends Visual mode gets for a Godot selection.
-#[derive(Debug, PartialEq, Eq)]
-struct VisualExtents {
-    shape: SelectionShape,
-    anchor: (i32, i32),
-    head: (i32, i32),
-}
-
-/// A selection from column 0 to column 0 of a later line is whole lines
-/// (triple-click, a click on a line number). Godot's end is exclusive, so
-/// the last line Vim selects is the one above `to`.
-fn visual_extents(from: (i32, i32), to: (i32, i32), backward: bool) -> VisualExtents {
-    let (shape, end) = if from.1 == 0 && to.1 == 0 && to.0 > from.0 {
-        (SelectionShape::Line, (to.0 - 1, 0))
-    } else {
-        (SelectionShape::Char, to)
-    };
-    let (anchor, head) = if backward { (end, from) } else { (from, end) };
-    VisualExtents {
-        shape,
-        anchor,
-        head,
-    }
-}
-
 /// Godot's verdict on this key event, read from the live InputMap with
 /// CodeEdit's exact matching. The raw event keeps KP_Enter apart from Enter,
 /// which `parse_godot_key` folds together.
@@ -1081,8 +883,8 @@ mod tests {
     use super::*;
     use crate::actions::bind::{Consumption, Repeat};
     use crate::actions::surface::{ChainNode, FocusChain};
-    use vim_core::keymap::{Key as VimKey, Modifiers};
-    use vim_core::primitives::Mode;
+    use crate::keys::{Key as VimKey, Modifiers};
+    use crate::types::Mode;
 
     // ── What is NOT decidable here ───────────────────────────────────
     //
@@ -1368,56 +1170,6 @@ mod tests {
             plan_effects(&Plan::Run(vec![a_candidate()], key)).0,
             Disposition::Ignore,
             "the candidate list must not change the plan's own verdict"
-        );
-    }
-
-    // ── (c) A Godot selection as Visual extents ──────────────────────
-
-    fn extents(shape: SelectionShape, anchor: (i32, i32), head: (i32, i32)) -> VisualExtents {
-        VisualExtents {
-            shape,
-            anchor,
-            head,
-        }
-    }
-
-    #[test]
-    fn a_line_number_click_selects_only_that_line() {
-        // Godot selects 5:0 to 6:0 for a click on line 5's number or a
-        // triple-click on it. Taking 6 as the head put line 6 in V-LINE too,
-        // so `d` deleted two lines.
-        assert_eq!(
-            visual_extents((5, 0), (6, 0), false),
-            extents(SelectionShape::Line, (5, 0), (5, 0))
-        );
-    }
-
-    #[test]
-    fn whole_lines_end_above_the_exclusive_end_in_either_direction() {
-        assert_eq!(
-            visual_extents((3, 0), (7, 0), false),
-            extents(SelectionShape::Line, (3, 0), (6, 0))
-        );
-        assert_eq!(
-            visual_extents((3, 0), (7, 0), true),
-            extents(SelectionShape::Line, (6, 0), (3, 0))
-        );
-    }
-
-    #[test]
-    fn a_character_selection_keeps_its_ends() {
-        assert_eq!(
-            visual_extents((2, 3), (4, 5), false),
-            extents(SelectionShape::Char, (2, 3), (4, 5))
-        );
-        assert_eq!(
-            visual_extents((2, 3), (4, 5), true),
-            extents(SelectionShape::Char, (4, 5), (2, 3))
-        );
-        // Ending at column 0 is not enough: the first line is partial.
-        assert_eq!(
-            visual_extents((2, 3), (4, 0), false),
-            extents(SelectionShape::Char, (2, 3), (4, 0))
         );
     }
 }

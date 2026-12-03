@@ -20,7 +20,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::bridge::port::{FoldCapable, TextEditorPort};
+use crate::bridge::port::TextEditorPort;
+
+/// Whether moving a caret also scrolls it into view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ViewportAdjust {
+    Adjust,
+    NoAdjust,
+}
 
 // ─── Data structures ────────────────────────────────────────────────────────
 // These mirror Godot's internal structs (Caret, Selection) at the field level.
@@ -593,11 +600,11 @@ impl MockTextEdit {
         for i in 0..self.carets.len() {
             let line = self.carets[i].line;
             if self.is_line_hidden(line) {
-                FoldCapable::unfold_line(self, line);
+                self.unfold_line(line);
             }
             let origin = self.carets[i].selection.origin_line;
             if self.carets[i].selection.active && self.is_line_hidden(origin) {
-                FoldCapable::unfold_line(self, origin);
+                self.unfold_line(origin);
             }
         }
     }
@@ -671,37 +678,99 @@ impl MockTextEdit {
 // the production CodeEditPort does, so effect handlers can be tested against
 // a real text model without Godot.
 
-impl TextEditorPort for MockTextEdit {
-    // ── Text content ────────────────────────────────────────────────────
-
-    fn get_text(&self) -> String {
-        self.lines.join("\n")
-    }
-
-    fn get_line(&self, line: i32) -> String {
-        if line < 0 || line >= self.lines.len() as i32 {
-            return String::new();
+/// `CodeEdit` calls the controller no longer makes through the port, kept
+/// for the mock's own model and tests.
+impl MockTextEdit {
+    pub(crate) fn adjust_viewport_to_caret(&mut self) {
+        let line = self.carets[0].line;
+        let wrap = self.caret_wrap_index(0);
+        let (first, first_wrap) = self.top();
+        let (last, last_wrap) = self.last_full_visible();
+        if line < first || (line == first && wrap < first_wrap) {
+            self.set_line_as_first_visible(line, wrap);
+        } else if line > last || (line == last && wrap > last_wrap) {
+            self.set_line_as_last_visible(line, wrap);
         }
-        self.lines[line as usize].clone()
     }
-
-    fn insert_text(&mut self, text: &str, line: i32, col: i32) {
-        self.begin_complex_operation();
-        let (new_line, new_col) = self.insert_text_record(line, col, text);
-        self.offset_carets_after(line, col, new_line, new_col);
-        self.end_complex_operation();
+    pub(crate) fn close_godot_action(&mut self) {
+        self.godot_action_closes += 1;
+        self.start_action(EditAction::None);
     }
+    pub(crate) fn delete_selection(&mut self) {
+        let caret = &self.carets[0];
+        if !caret.selection.active {
+            return;
+        }
 
-    fn remove_text(&mut self, from_line: i32, from_col: i32, to_line: i32, to_col: i32) {
+        let from_line = self.selection_from_line(0);
+        let from_col = self.selection_from_col(0);
+        let to_line = self.selection_to_line(0);
+        let to_col = self.selection_to_col(0);
+
         self.begin_complex_operation();
+
         self.remove_text_record(from_line, from_col, to_line, to_col);
         self.offset_carets_after(to_line, to_col, from_line, from_col);
+
+        self.carets[0].selection.active = false;
+        self.carets[0].line = from_line;
+        self.carets[0].column = from_col;
+
         self.end_complex_operation();
     }
-
+    pub(crate) fn get_caret_wrap_index(&self) -> i32 {
+        self.caret_wrap_index(0)
+    }
+    pub(crate) fn get_first_visible_line(&self) -> i32 {
+        self.top().0
+    }
+    pub(crate) fn get_h_scroll(&self) -> i32 {
+        self.h_scroll
+    }
+    pub(crate) fn get_line_wrap_count(&self, line: i32) -> i32 {
+        self.line_wrap_count(line)
+    }
+    pub(crate) fn get_next_visible_line_index_offset_from(
+        &self,
+        line: i32,
+        wrap: i32,
+        rows: i32,
+    ) -> (i32, i32) {
+        self.next_visible_row_offset(line, wrap, rows)
+    }
+    pub(crate) fn get_next_visible_line_offset_from(&self, line: i32, visible_amount: i32) -> i32 {
+        if !self.hiding_enabled() {
+            return visible_amount.abs();
+        }
+        let step = if visible_amount >= 0 { 1 } else { -1 };
+        let (mut visible, mut total, mut i) = (0, 0, line);
+        while (0..=self.last_line()).contains(&i) {
+            total += 1;
+            if !self.is_line_hidden(i) {
+                visible += 1;
+            }
+            if visible >= visible_amount.abs() {
+                break;
+            }
+            i += step;
+        }
+        total
+    }
+    pub(crate) fn get_scroll_pos_for_line(&self, line: i32, wrap: i32) -> f64 {
+        self.scroll_pos_for_line(line, wrap)
+    }
+    pub(crate) fn get_text(&self) -> String {
+        self.lines.join("\n")
+    }
+    pub(crate) fn get_v_scroll(&self) -> f64 {
+        self.v_scroll
+    }
+    pub(crate) fn get_visible_line_count(&self) -> i32 {
+        self.visible_line_count
+    }
     /// Matches Godot's multi-caret insert: iterates all carets, deletes any
     /// active selection first, inserts text, then offsets subsequent carets.
-    fn insert_text_at_caret(&mut self, text: &str) {
+    pub(crate) fn insert_text_at_caret(&mut self, text: &str) {
         self.begin_complex_operation();
 
         let caret_count = self.carets.len();
@@ -733,90 +802,17 @@ impl TextEditorPort for MockTextEdit {
 
         self.end_complex_operation();
     }
-
-    fn delete_selection(&mut self) {
-        let caret = &self.carets[0];
-        if !caret.selection.active {
-            return;
-        }
-
-        let from_line = self.selection_from_line(0);
-        let from_col = self.selection_from_col(0);
-        let to_line = self.selection_to_line(0);
-        let to_col = self.selection_to_col(0);
-
-        self.begin_complex_operation();
-
-        self.remove_text_record(from_line, from_col, to_line, to_col);
-        self.offset_carets_after(to_line, to_col, from_line, from_col);
-
-        self.carets[0].selection.active = false;
-        self.carets[0].line = from_line;
-        self.carets[0].column = from_col;
-
-        self.end_complex_operation();
-    }
-
-    // ── Cursor ──────────────────────────────────────────────────────────
-
-    fn set_caret_line(&mut self, line: i32) {
-        let clamped = self.clamp_line(line);
-        self.carets[0].line = clamped;
-        let col = self.carets[0].column;
-        self.carets[0].column = self.clamp_column(clamped, col);
-        self.maybe_deselect(0);
-    }
-
-    fn set_caret_column(&mut self, col: i32) {
-        let line = self.carets[0].line;
-        let clamped = self.clamp_column(line, col);
-        self.carets[0].column = clamped;
-        self.carets[0].last_fit_x = clamped;
-        self.maybe_deselect(0);
-    }
-
-    fn get_caret_line(&self) -> i32 {
-        self.carets[0].line
-    }
-
-    fn get_caret_column(&self) -> i32 {
-        self.carets[0].column
-    }
-
-    /// `set_caret_line` with `can_be_hidden = false`: a line inside a closed
-    /// fold gives the first visible line below it, else the one above.
-    fn set_caret_line_unfold(&mut self, line: i32, viewport: crate::bridge::port::ViewportAdjust) {
-        let mut line = self.clamp_line(line);
-        if self.is_line_hidden(line) {
-            let down = self.get_next_visible_line_offset_from(line, 1) - 1;
-            let up = self.get_next_visible_line_offset_from(line, -1) - 1;
-            if line + down <= self.last_line() && !self.is_line_hidden(line + down) {
-                line += down;
-            } else if line - up > 0 && !self.is_line_hidden(line - up) {
-                line -= up;
-            }
-        }
-        self.set_caret_line(line);
-        if viewport == crate::bridge::port::ViewportAdjust::Adjust {
-            self.adjust_viewport_to_caret();
+    pub(crate) fn remove_caret(&mut self, caret_idx: i32) {
+        let idx = caret_idx as usize;
+        if idx < self.carets.len() {
+            self.carets.remove(idx);
         }
     }
-
-    fn adjust_viewport_to_caret(&mut self) {
-        let line = self.carets[0].line;
-        let wrap = self.caret_wrap_index(0);
-        let (first, first_wrap) = self.top();
-        let (last, last_wrap) = self.last_full_visible();
-        if line < first || (line == first && wrap < first_wrap) {
-            self.set_line_as_first_visible(line, wrap);
-        } else if line > last || (line == last && wrap > last_wrap) {
-            self.set_line_as_last_visible(line, wrap);
-        }
-    }
-
-    // ── Selection ───────────────────────────────────────────────────────
-
-    fn select(&mut self, from: crate::types::CharLineCol, to: crate::types::CharLineCol) {
+    pub(crate) fn select(
+        &mut self,
+        from: crate::types::CharLineCol,
+        to: crate::types::CharLineCol,
+    ) {
         let caret_line = self.clamp_line(to.line);
         let caret_col = self.clamp_column(caret_line, to.col);
         self.carets[0].line = caret_line;
@@ -829,6 +825,90 @@ impl TextEditorPort for MockTextEdit {
 
         self.carets[0].selection.active = origin_line != caret_line || origin_col != caret_col;
     }
+    pub(crate) fn set_caret_column(&mut self, col: i32) {
+        let line = self.carets[0].line;
+        let clamped = self.clamp_column(line, col);
+        self.carets[0].column = clamped;
+        self.carets[0].last_fit_x = clamped;
+        self.maybe_deselect(0);
+    }
+    pub(crate) fn set_caret_line(&mut self, line: i32) {
+        let clamped = self.clamp_line(line);
+        self.carets[0].line = clamped;
+        let col = self.carets[0].column;
+        self.carets[0].column = self.clamp_column(clamped, col);
+        self.maybe_deselect(0);
+    }
+    /// `set_caret_line` with `can_be_hidden = false`: a line inside a closed
+    /// fold gives the first visible line below it, else the one above.
+    pub(crate) fn set_caret_line_unfold(&mut self, line: i32, viewport: ViewportAdjust) {
+        let mut line = self.clamp_line(line);
+        if self.is_line_hidden(line) {
+            let down = self.get_next_visible_line_offset_from(line, 1) - 1;
+            let up = self.get_next_visible_line_offset_from(line, -1) - 1;
+            if line + down <= self.last_line() && !self.is_line_hidden(line + down) {
+                line += down;
+            } else if line - up > 0 && !self.is_line_hidden(line - up) {
+                line -= up;
+            }
+        }
+        self.set_caret_line(line);
+        if viewport == ViewportAdjust::Adjust {
+            self.adjust_viewport_to_caret();
+        }
+    }
+    pub(crate) fn set_h_scroll(&mut self, value: i32) {
+        self.h_scroll = value.max(0);
+    }
+    pub(crate) fn set_line_as_first_visible(&mut self, line: i32, wrap: i32) {
+        self.set_v_scroll(self.scroll_pos_for_line(line, wrap));
+    }
+    pub(crate) fn caret_in_string(&self) -> bool {
+        self.in_string
+    }
+    pub(crate) fn completion_popup_holds_paths(&self) -> bool {
+        self.popup_open && self.popup_paths
+    }
+    pub(crate) fn is_completion_prefix(&self, ch: char) -> bool {
+        matches!(ch, '.' | ',' | '(' | '=' | '$' | '@' | '"' | '\'')
+    }
+}
+
+impl TextEditorPort for MockTextEdit {
+    // ── Text content ────────────────────────────────────────────────────
+
+    fn get_line(&self, line: i32) -> String {
+        if line < 0 || line >= self.lines.len() as i32 {
+            return String::new();
+        }
+        self.lines[line as usize].clone()
+    }
+
+    fn insert_text(&mut self, text: &str, line: i32, col: i32) {
+        self.begin_complex_operation();
+        let (new_line, new_col) = self.insert_text_record(line, col, text);
+        self.offset_carets_after(line, col, new_line, new_col);
+        self.end_complex_operation();
+    }
+
+    fn remove_text(&mut self, from_line: i32, from_col: i32, to_line: i32, to_col: i32) {
+        self.begin_complex_operation();
+        self.remove_text_record(from_line, from_col, to_line, to_col);
+        self.offset_carets_after(to_line, to_col, from_line, from_col);
+        self.end_complex_operation();
+    }
+
+    // ── Cursor ──────────────────────────────────────────────────────────
+
+    fn get_caret_line(&self) -> i32 {
+        self.carets[0].line
+    }
+
+    fn get_caret_column(&self) -> i32 {
+        self.carets[0].column
+    }
+
+    // ── Selection ───────────────────────────────────────────────────────
 
     fn deselect(&mut self) {
         for caret in &mut self.carets {
@@ -877,13 +957,6 @@ impl TextEditorPort for MockTextEdit {
         (self.carets.len() - 1) as i32
     }
 
-    fn remove_caret(&mut self, caret_idx: i32) {
-        let idx = caret_idx as usize;
-        if idx < self.carets.len() {
-            self.carets.remove(idx);
-        }
-    }
-
     fn remove_secondary_carets(&mut self) {
         self.carets.truncate(1);
     }
@@ -899,6 +972,16 @@ impl TextEditorPort for MockTextEdit {
         } else {
             0
         }
+    }
+
+    fn selection_origin_for(&self, caret_idx: i32) -> Option<crate::types::CharLineCol> {
+        let caret = self.carets.get(usize::try_from(caret_idx).ok()?)?;
+        caret.selection.active.then(|| {
+            crate::types::CharLineCol::new(
+                caret.selection.origin_line,
+                caret.selection.origin_column,
+            )
+        })
     }
 
     fn get_caret_column_for(&self, caret_idx: i32) -> i32 {
@@ -967,11 +1050,6 @@ impl TextEditorPort for MockTextEdit {
         last.chain_backward = true;
     }
 
-    fn close_godot_action(&mut self) {
-        self.godot_action_closes += 1;
-        self.start_action(EditAction::None);
-    }
-
     fn begin_multicaret_edit(&mut self) {
         self.multicaret_edit_count += 1;
     }
@@ -986,70 +1064,6 @@ impl TextEditorPort for MockTextEdit {
     }
 
     // ── Scroll ──────────────────────────────────────────────────────────
-
-    fn get_v_scroll(&self) -> f64 {
-        self.v_scroll
-    }
-
-    fn get_first_visible_line(&self) -> i32 {
-        self.top().0
-    }
-
-    fn get_visible_line_count(&self) -> i32 {
-        self.visible_line_count
-    }
-
-    fn get_caret_wrap_index(&self) -> i32 {
-        self.caret_wrap_index(0)
-    }
-
-    fn get_line_wrap_count(&self, line: i32) -> i32 {
-        self.line_wrap_count(line)
-    }
-
-    fn get_scroll_pos_for_line(&self, line: i32, wrap: i32) -> f64 {
-        self.scroll_pos_for_line(line, wrap)
-    }
-
-    fn get_next_visible_line_index_offset_from(
-        &self,
-        line: i32,
-        wrap: i32,
-        rows: i32,
-    ) -> (i32, i32) {
-        self.next_visible_row_offset(line, wrap, rows)
-    }
-
-    fn set_line_as_first_visible(&mut self, line: i32, wrap: i32) {
-        self.set_v_scroll(self.scroll_pos_for_line(line, wrap));
-    }
-
-    fn set_h_scroll(&mut self, value: i32) {
-        self.h_scroll = value.max(0);
-    }
-
-    fn get_h_scroll(&self) -> i32 {
-        self.h_scroll
-    }
-
-    fn get_next_visible_line_offset_from(&self, line: i32, visible_amount: i32) -> i32 {
-        if !self.hiding_enabled() {
-            return visible_amount.abs();
-        }
-        let step = if visible_amount >= 0 { 1 } else { -1 };
-        let (mut visible, mut total, mut i) = (0, 0, line);
-        while (0..=self.last_line()).contains(&i) {
-            total += 1;
-            if !self.is_line_hidden(i) {
-                visible += 1;
-            }
-            if visible >= visible_amount.abs() {
-                break;
-            }
-            i += step;
-        }
-        total
-    }
 }
 
 // ─── Extension trait implementations ────────────────────────────────────────
@@ -1058,7 +1072,8 @@ impl TextEditorPort for MockTextEdit {
 
 use crate::bridge::port::{IdeCapable, NavigationCapable};
 
-impl FoldCapable for MockTextEdit {
+/// What `CodeEdit` does with folds, for the mock's own model.
+impl MockTextEdit {
     fn fold_line(&mut self, line: i32) {
         if self.fold_regions.contains_key(&line) {
             self.refold(|m| {
@@ -1106,24 +1121,8 @@ impl IdeCapable for MockTextEdit {
         self.popup_open
     }
 
-    fn completion_popup_holds_paths(&self) -> bool {
-        self.popup_open && self.popup_paths
-    }
-
-    fn caret_in_string(&self) -> bool {
-        self.in_string
-    }
-
-    fn is_completion_prefix(&self, ch: char) -> bool {
-        matches!(ch, '.' | ',' | '(' | '=' | '$' | '@' | '"' | '\'')
-    }
-
     fn request_code_completion(&mut self, force: bool) {
         self.completion_log.push(format!("request(force={force})"));
-    }
-
-    fn arm_code_completion(&mut self) {
-        self.completion_log.push("arm".into());
     }
 }
 impl NavigationCapable for MockTextEdit {}
@@ -1459,7 +1458,7 @@ mod tests {
 
     // ── Godot's undo history ──────────────────────────────────────────────
 
-    /// One `x` as godot-vim commits it: one op in one complex operation.
+    /// One `x` as godot-helix commits it: one op in one complex operation.
     fn x_at(mock: &mut MockTextEdit, line: i32) {
         mock.begin_complex_operation();
         mock.remove_text(line, 0, line, 1);

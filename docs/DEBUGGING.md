@@ -1,10 +1,10 @@
-# Debugging GodotVim
+# Debugging GodotHelix
 
-How to read a GodotVim log. Aimed at anyone diagnosing a problem or filing a
+How to read a GodotHelix log. Aimed at anyone diagnosing a problem or filing a
 bug report. You do not need to know the codebase.
 
 If you are *writing* a log call rather than reading one, you want
-[LOGGING.md](https://github.com/hmdfrds/godot-vim/blob/main/LOGGING.md) instead.
+[LOGGING.md](https://github.com/hmdfrds/godot-helix/blob/main/LOGGING.md) instead.
 
 ## Quick Reference
 
@@ -22,8 +22,9 @@ trace  =  per-keystroke, per-frame, per-effect
 
 ### How to enable
 
-In Godot: **Editor → Editor Settings → GodotVim → Log Level**. Set to `Debug`
-for bug reports, `Trace` for engine development. Logs appear in Godot's
+In Godot: **Editor → Editor Settings → Plugins → GodotVim → Log Level** (the
+settings keep their GodotVim name). Set to `Debug` for bug reports, `Trace`
+to see every key. Logs appear in Godot's
 **Output** panel (bottom dock).
 
 All log levels are available in both debug and release builds.
@@ -39,85 +40,61 @@ adb logcat -s godot
 
 `adb logcat -s godot > output.log` saves them for the patterns below.
 
-### The per-keystroke summary line
+### What a line looks like
 
-At `Debug` level, every keystroke produces exactly **one line** that tells
-the complete story:
+Each line starts with its level and the module that wrote it, the crate
+prefix dropped and at most two path segments kept:
 
 ```
-[DBG][key] k  Normal  cmd=Down  cursor=10:0→9:0  effects=2  259µs
-[DBG][key] c  Normal  cmd=Pending  effects=0  117µs
-[DBG][key] i  Normal  cmd=Pending  effects=0  104µs
-[DBG][key] (  Normal  cmd=Change(inner-Paren)  cursor=9:0→9:14  text_mutated  mode→Insert  effects=13  581µs
-[DBG][key] <Esc>  Insert  cmd=InsertExit  cursor=9:14→9:13  mode→Normal  effects=9  279µs
+[DBG][plugin::attach] Attached to editor #12345
+[DBG][host::dispatch] host::execute: WriteFile { path: None, force: false }
+[TRC][plugin::input] gui_input: key=<C-w> outcome=engine-consumed
 ```
 
-Reading it: `key  mode  cmd=command  cursor=before→after  [flags]  effects=N  latency`.
+`Info`, `Warn` and `Error` lines carry the module but no level tag; Godot
+prints warnings and errors with its own `WARNING:` and `ERROR:` prefixes.
+Problems in your `config.toml` are printed whatever the Log Level, as
+`GodotHelix config {path}: {problem}`.
 
-- **key**: vim notation (`k`, `<C-w>`, `<Esc>`, `ci(`)
-- **mode**: mode at time of keypress (`Normal`, `Insert`, `Visual`, `V-Line`)
-- **cmd**: what the engine interpreted (`Down`, `Change(inner-Paren)`, `Pending`, `InsertExit`)
-- **cursor**: only shown when cursor moved, as `line:col→line:col`
-- **text_mutated**: shown when text was changed
-- **mode→X**: shown when mode changed
-- **effects**: number of effects dispatched
-- **latency**: processing time in microseconds
-
-The `[key]` log target lets you filter keystroke summaries specifically:
-`grep '\[key\]' output.log`
+At `Trace`, every key the script editor receives produces a `gui_input:` line
+saying whether GodotHelix took it (`engine-consumed`) or handed it to Godot
+(`passthrough`). There is no per-key summary of what the engine did with it;
+the status bar and the next `Debug` lines (a host request, a file save, a
+config load) tell that part.
 
 ### Common grep patterns for debugging
 
 ```bash
 # All errors and warnings (first thing to check in any bug report)
-grep -E '\[ERR\]|\[WRN\]' output.log
+grep -E 'ERROR|WARNING' output.log
 
-# Keystroke-by-keystroke narrative
-grep '\[key\]' output.log
-
-# Mode transitions only
-grep 'mode→' output.log
-
-# Selections made with the mouse or a line-number click, as Visual takes them
-grep 'apply_mouse_selection' output.log
-
-# Text mutations only
-grep 'text_mutated' output.log
-
-# A specific key sequence (e.g., what happened when user pressed ci()
-grep '\[key\]' output.log | grep -E '^\[DBG\]\[key\] [ci(]'
+# Every key and whether GodotHelix or Godot handled it (Trace)
+grep 'gui_input: key=' output.log
 
 # Editor lifecycle (attach/detach)
 grep -E 'Attached|Detached' output.log
 
-# Host requests (file I/O, shell commands)
-grep 'host_request\|file::' output.log
+# Requests to Godot: saves, quits, opens, focus moves, shortcuts
+grep -E 'host::execute|file::|buffer::switch|action:' output.log
 
 # A save refused outside the script editor's current script (E382)
 grep 'file::save refused' output.log
 
-# Completion popup: who took a key, and when the delay opened or stopped
-grep 'overlay claimed\|godot completion key\|completion_delay' output.log
+# Shell commands (only when Shell Execution is Enabled)
+grep 'shell:' output.log
 
-# Config loading (startup, :source, the :mappings dialog) and what the Sandbox stripped
-grep 'sourced config\|sandbox:' output.log
+# Godot commands such as :run, :GodotBreakpoint, :Scene
+grep 'custom_ex_command' output.log
+
+# Config loading: which file, how many problems, and each problem
+grep -E 'config .* problem|GodotHelix config' output.log
+
+# Panel bindings: rejected [panel] entries and rebuilds
+grep 'panelmap:' output.log
+
+# Completion popup keys and the panel binding layer
+grep -E 'completion:|sequence:|input: consumed' output.log
 ```
-
-### Trace level: pipeline internals
-
-At `Trace`, you see the per-keystroke pipeline between summary lines:
-
-```
-[TRC][bridge::input] parse_godot_key: k
-[TRC][controller::process] process_single_key: key=k operations_this_cycle=1
-[TRC][bridge::context] build_context: cursor=10:0 (offset=259)  viewport=[lines 0..17, width=131]
-[TRC][effects::dispatch] dispatch: 2 effects
-[TRC][effects::cursor] set_cursor: offset=217 -> line=9 col=0
-[TRC][effects::dispatch] [internal] Event(CursorMoved)
-[DBG][key] k  Normal  cmd=Down  cursor=10:0→9:0  effects=2  259µs
-```
-
-Trace is for engine developers narrowing down a specific keystroke.
 
 ### Limitations
 
@@ -147,3 +124,4 @@ what Editor Settings > Shortcuts has under Completion Accept, Completion
 Replace and Completion Query, since those decide Enter, Tab and Ctrl+Space.
 For a key in a dock or panel, paste the output of bare `:panelmap`, which
 lists every binding by surface, and say which dock had focus.
+If you use a `config.toml`, attach it too.

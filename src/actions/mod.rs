@@ -41,6 +41,7 @@ pub(crate) mod caps;
 pub(crate) mod introspect;
 pub(crate) mod keys;
 pub(crate) mod outcome;
+pub(crate) mod panelmap;
 pub(crate) mod providers;
 pub(crate) mod resolve;
 pub(crate) mod sequence;

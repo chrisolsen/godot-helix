@@ -4,6 +4,6 @@
 .vscode/
 .env
 .godot/
-addons/godot_vim/bin/
+addons/godot_helix/bin/
 .cargo/
 /dist
